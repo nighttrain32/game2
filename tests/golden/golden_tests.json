@@ -1,0 +1,1692 @@
+{
+ "_note": "由参考实现自动生成的标准答案。C# 测试必须复现：力 ±0.5 N，坐标 ±0.01 mm，角度 ±0.01°；thumbIK 只比较误差 < 1 mm 和关节在限位内（坐标下降结果允许不同）。",
+ "planarCapacity": [
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 25,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 173.961092,
+    "totalMax": 347.922185,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 12.545524,
+    "wristExtDeg": 65.796687,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 25,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 101.009667,
+    "totalMax": 202.019333,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 12.545524,
+    "wristExtDeg": 65.796687,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 25,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     -1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 57.21614,
+    "totalMax": 114.43228,
+    "bottleneck": "toe",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 12.545524,
+    "wristExtDeg": 65.796687,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "palm",
+    "leanDeg": 25,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 169.933482,
+    "totalMax": 339.866964,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 26.953729,
+    "wristExtDeg": 62.363384,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "palm",
+    "leanDeg": 25,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 98.671054,
+    "totalMax": 197.342108,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 26.953729,
+    "wristExtDeg": 62.363384,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "palm",
+    "leanDeg": 25,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     -1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 59.554752,
+    "totalMax": 119.109504,
+    "bottleneck": "toe",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 26.953729,
+    "wristExtDeg": 62.363384,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 40,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 215.818507,
+    "totalMax": 431.637014,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 67.65258,
+    "wristExtDeg": 44.584941,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 40,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 125.313972,
+    "totalMax": 250.627944,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 67.65258,
+    "wristExtDeg": 44.584941,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 40,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     -1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 32.911835,
+    "totalMax": 65.823669,
+    "bottleneck": "toe",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 67.65258,
+    "wristExtDeg": 44.584941,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "lunge",
+    "grip": "heel",
+    "leanDeg": 40,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 322.377079,
+    "totalMax": 644.754159,
+    "bottleneck": "elbow-",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 94.556525,
+    "wristExtDeg": 26.78435,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "lunge",
+    "grip": "heel",
+    "leanDeg": 40,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 279.961596,
+    "totalMax": 559.923193,
+    "bottleneck": "shoulder+",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 94.556525,
+    "wristExtDeg": 26.78435,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "lunge",
+    "grip": "heel",
+    "leanDeg": 40,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     -1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 137.703841,
+    "totalMax": 275.407681,
+    "bottleneck": "toe",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 94.556525,
+    "wristExtDeg": 26.78435,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 10,
+    "hands": 2,
+    "contact": [
+     0.4,
+     0.93
+    ],
+    "dir": [
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "reachable": false,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 141.778075,
+    "totalMax": 283.556149,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 2.003386,
+    "wristExtDeg": 67.163275,
+    "contactActual": [
+     0.376345,
+     0.989399
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 10,
+    "hands": 2,
+    "contact": [
+     0.4,
+     0.93
+    ],
+    "dir": [
+     1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": false,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 63.960005,
+    "totalMax": 127.920009,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 2.003386,
+    "wristExtDeg": 67.163275,
+    "contactActual": [
+     0.376345,
+     0.989399
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 10,
+    "hands": 2,
+    "contact": [
+     0.4,
+     0.93
+    ],
+    "dir": [
+     -1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": false,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 84.766675,
+    "totalMax": 169.533349,
+    "bottleneck": "toe",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 2.003386,
+    "wristExtDeg": 67.163275,
+    "contactActual": [
+     0.376345,
+     0.989399
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "thumb",
+    "leanDeg": 25,
+    "hands": 1,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 150,
+    "totalMax": 150,
+    "bottleneck": "grip",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 55.791537,
+    "wristExtDeg": 0,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "thumb",
+    "leanDeg": 25,
+    "hands": 1,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 150,
+    "totalMax": 150,
+    "bottleneck": "grip",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 55.791537,
+    "wristExtDeg": 0,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "thumb",
+    "leanDeg": 25,
+    "hands": 1,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     -1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 122.78376,
+    "totalMax": 122.78376,
+    "bottleneck": "toe",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 55.791537,
+    "wristExtDeg": 0,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "fist",
+    "leanDeg": 25,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 168.589922,
+    "totalMax": 337.179844,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 48.094908,
+    "wristExtDeg": 0,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "fist",
+    "leanDeg": 25,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 97.890923,
+    "totalMax": 195.781845,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 48.094908,
+    "wristExtDeg": 0,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "fist",
+    "leanDeg": 25,
+    "hands": 2,
+    "contact": [
+     0.47,
+     0.93
+    ],
+    "dir": [
+     -1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 60.334884,
+    "totalMax": 120.669768,
+    "bottleneck": "toe",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 48.094908,
+    "wristExtDeg": 0,
+    "contactActual": [
+     0.47,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "kneel",
+    "grip": "heel",
+    "leanDeg": 30,
+    "hands": 2,
+    "contact": [
+     0.4,
+     0.53
+    ],
+    "dir": [
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 43.812211,
+    "sMaxPerHand": 321.75128,
+    "totalMax": 643.502559,
+    "bottleneck": "heel",
+    "lowerBound": "toe",
+    "feasible": true,
+    "elbowFlexDeg": 82.048209,
+    "wristExtDeg": 33.852974,
+    "contactActual": [
+     0.4,
+     0.53
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "kneel",
+    "grip": "heel",
+    "leanDeg": 30,
+    "hands": 2,
+    "contact": [
+     0.4,
+     0.53
+    ],
+    "dir": [
+     1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 28.105947,
+    "sMaxPerHand": 252.686921,
+    "totalMax": 505.373842,
+    "bottleneck": "shoulder+",
+    "lowerBound": "toe",
+    "feasible": true,
+    "elbowFlexDeg": 82.048209,
+    "wristExtDeg": 33.852974,
+    "contactActual": [
+     0.4,
+     0.53
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "kneel",
+    "grip": "heel",
+    "leanDeg": 30,
+    "hands": 2,
+    "contact": [
+     0.4,
+     0.53
+    ],
+    "dir": [
+     -1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 0,
+    "totalMax": 0,
+    "bottleneck": "toe",
+    "lowerBound": null,
+    "feasible": false,
+    "elbowFlexDeg": 82.048209,
+    "wristExtDeg": 33.852974,
+    "contactActual": [
+     0.4,
+     0.53
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 60,
+    "hands": 2,
+    "contact": [
+     0.6,
+     0.93
+    ],
+    "dir": [
+     0,
+     -1
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 215.25815,
+    "totalMax": 430.516301,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 106.868174,
+    "wristExtDeg": 17.613579,
+    "contactActual": [
+     0.6,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 60,
+    "hands": 2,
+    "contact": [
+     0.6,
+     0.93
+    ],
+    "dir": [
+     1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 155.078453,
+    "totalMax": 310.156905,
+    "bottleneck": "heel",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 106.868174,
+    "wristExtDeg": 17.613579,
+    "contactActual": [
+     0.6,
+     0.93
+    ]
+   }
+  },
+  {
+   "input": {
+    "stance": "stand",
+    "grip": "heel",
+    "leanDeg": 60,
+    "hands": 2,
+    "contact": [
+     0.6,
+     0.93
+    ],
+    "dir": [
+     -1,
+     0
+    ]
+   },
+   "expect": {
+    "reachable": true,
+    "sMinPerHand": 0,
+    "sMaxPerHand": 3.147354,
+    "totalMax": 6.294708,
+    "bottleneck": "toe",
+    "lowerBound": null,
+    "feasible": true,
+    "elbowFlexDeg": 106.868174,
+    "wristExtDeg": 17.613579,
+    "contactActual": [
+     0.6,
+     0.93
+    ]
+   }
+  }
+ ],
+ "digitFK": [
+  {
+   "digit": "t",
+   "anglesDeg": [
+    15,
+    10,
+    15,
+    15
+   ],
+   "expect": {
+    "joints": [
+     [
+      0.026,
+      -0.016,
+      0.03
+     ],
+     [
+      0.057909,
+      -0.040016,
+      0.060084
+     ],
+     [
+      0.075112,
+      -0.065245,
+      0.082702
+     ],
+     [
+      0.082203,
+      -0.089313,
+      0.099147
+     ]
+    ],
+    "pad": [
+     0.072048,
+     -0.081928,
+     0.089707
+    ],
+    "nail": [
+     0.087246,
+     -0.076339,
+     0.095164
+    ]
+   }
+  },
+  {
+   "digit": "t",
+   "anglesDeg": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "expect": {
+    "joints": [
+     [
+      0.026,
+      -0.016,
+      0.03
+     ],
+     [
+      0.055981,
+      -0.026993,
+      0.068475
+     ],
+     [
+      0.078766,
+      -0.035347,
+      0.097716
+     ],
+     [
+      0.096754,
+      -0.041943,
+      0.120801
+     ]
+    ],
+    "pad": [
+     0.084545,
+     -0.045756,
+     0.111681
+    ],
+    "nail": [
+     0.09449,
+     -0.031902,
+     0.11062
+    ]
+   }
+  },
+  {
+   "digit": "i",
+   "anglesDeg": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "expect": {
+    "joints": [
+     [
+      0.034,
+      0,
+      0.1
+     ],
+     [
+      0.037627,
+      0,
+      0.151873
+     ],
+     [
+      0.03972,
+      0,
+      0.1818
+     ],
+     [
+      0.041255,
+      0,
+      0.203747
+     ]
+    ],
+    "pad": [
+     0.040564,
+     -0.006885,
+     0.193871
+    ],
+    "nail": [
+     0.040672,
+     0.00765,
+     0.195407
+    ]
+   }
+  },
+  {
+   "digit": "i",
+   "anglesDeg": [
+    0,
+    60,
+    45,
+    8
+   ],
+   "expect": {
+    "joints": [
+     [
+      0.034,
+      0,
+      0.1
+     ],
+     [
+      0.035814,
+      -0.045033,
+      0.125937
+     ],
+     [
+      0.035272,
+      -0.074011,
+      0.118191
+     ],
+     [
+      0.034672,
+      -0.094262,
+      0.109616
+     ]
+    ],
+    "pad": [
+     0.0345,
+     -0.082459,
+     0.107152
+    ],
+    "nail": [
+     0.035391,
+     -0.089556,
+     0.119899
+    ]
+   }
+  },
+  {
+   "digit": "m",
+   "anglesDeg": [
+    0,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "joints": [
+     [
+      0.011,
+      0.002,
+      0.106
+     ],
+     [
+      0.011,
+      -0.055,
+      0.106
+     ],
+     [
+      0.011,
+      -0.049096,
+      0.072517
+     ],
+     [
+      0.011,
+      -0.025461,
+      0.068349
+     ]
+    ],
+    "pad": [
+     0.011,
+     -0.034868,
+     0.077193
+    ],
+    "nail": [
+     0.011,
+     -0.035807,
+     0.06219
+    ]
+   }
+  },
+  {
+   "digit": "l",
+   "anglesDeg": [
+    -10,
+    30,
+    40,
+    20
+   ],
+   "expect": {
+    "joints": [
+     [
+      -0.033,
+      -0.004,
+      0.09
+     ],
+     [
+      -0.045124,
+      -0.0255,
+      0.12521
+     ],
+     [
+      -0.047908,
+      -0.048992,
+      0.133295
+     ],
+     [
+      -0.047908,
+      -0.069992,
+      0.133295
+     ]
+    ],
+    "pad": [
+     -0.045977,
+     -0.060542,
+     0.127689
+    ],
+    "nail": [
+     -0.050052,
+     -0.062012,
+     0.139524
+    ]
+   }
+  }
+ ],
+ "curlToContact": [
+  {
+   "digit": "t",
+   "sphereCenter": [
+    0.006,
+    -0.072,
+    0.062
+   ],
+   "radius": 0.042,
+   "open": [
+    50,
+    -8,
+    0,
+    0
+   ],
+   "closed": [
+    0,
+    45,
+    55,
+    55
+   ],
+   "expect": {
+    "c": 0.54362,
+    "touch": true,
+    "angles": [
+     22.81901,
+     20.811849,
+     29.899089,
+     29.899089
+    ]
+   }
+  },
+  {
+   "digit": "i",
+   "sphereCenter": [
+    0.006,
+    -0.072,
+    0.062
+   ],
+   "radius": 0.042,
+   "open": [
+    6,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    6,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.571615,
+    "touch": true,
+    "angles": [
+     6,
+     51.445313,
+     61.445313,
+     42.154948
+    ]
+   }
+  },
+  {
+   "digit": "m",
+   "sphereCenter": [
+    0.006,
+    -0.072,
+    0.062
+   ],
+   "radius": 0.042,
+   "open": [
+    0,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    0,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.5625,
+    "touch": true,
+    "angles": [
+     0,
+     50.625,
+     60.625,
+     41.5625
+    ]
+   }
+  },
+  {
+   "digit": "r",
+   "sphereCenter": [
+    0.006,
+    -0.072,
+    0.062
+   ],
+   "radius": 0.042,
+   "open": [
+    -5,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    -5,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.553385,
+    "touch": true,
+    "angles": [
+     -5,
+     49.804688,
+     59.804688,
+     40.970052
+    ]
+   }
+  },
+  {
+   "digit": "l",
+   "sphereCenter": [
+    0.006,
+    -0.072,
+    0.062
+   ],
+   "radius": 0.042,
+   "open": [
+    -10,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    -10,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.566406,
+    "touch": true,
+    "angles": [
+     -10,
+     50.976563,
+     60.976563,
+     41.816406
+    ]
+   }
+  },
+  {
+   "digit": "t",
+   "sphereCenter": [
+    0.006,
+    -0.06,
+    0.062
+   ],
+   "radius": 0.03,
+   "open": [
+    50,
+    -8,
+    0,
+    0
+   ],
+   "closed": [
+    0,
+    45,
+    55,
+    55
+   ],
+   "expect": {
+    "c": 0.689453,
+    "touch": true,
+    "angles": [
+     15.527344,
+     28.541016,
+     37.919922,
+     37.919922
+    ]
+   }
+  },
+  {
+   "digit": "i",
+   "sphereCenter": [
+    0.006,
+    -0.06,
+    0.062
+   ],
+   "radius": 0.03,
+   "open": [
+    6,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    6,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.660156,
+    "touch": true,
+    "angles": [
+     6,
+     59.414063,
+     69.414063,
+     47.910156
+    ]
+   }
+  },
+  {
+   "digit": "m",
+   "sphereCenter": [
+    0.006,
+    -0.06,
+    0.062
+   ],
+   "radius": 0.03,
+   "open": [
+    0,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    0,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.638021,
+    "touch": true,
+    "angles": [
+     0,
+     57.421875,
+     67.421875,
+     46.471354
+    ]
+   }
+  },
+  {
+   "digit": "r",
+   "sphereCenter": [
+    0.006,
+    -0.06,
+    0.062
+   ],
+   "radius": 0.03,
+   "open": [
+    -5,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    -5,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.632813,
+    "touch": true,
+    "angles": [
+     -5,
+     56.953125,
+     66.953125,
+     46.132813
+    ]
+   }
+  },
+  {
+   "digit": "l",
+   "sphereCenter": [
+    0.006,
+    -0.06,
+    0.062
+   ],
+   "radius": 0.03,
+   "open": [
+    -10,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    -10,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.684896,
+    "touch": true,
+    "angles": [
+     -10,
+     61.640625,
+     71.640625,
+     49.518229
+    ]
+   }
+  },
+  {
+   "digit": "t",
+   "sphereCenter": [
+    0.006,
+    -0.052,
+    0.062
+   ],
+   "radius": 0.022,
+   "open": [
+    50,
+    -8,
+    0,
+    0
+   ],
+   "closed": [
+    0,
+    45,
+    55,
+    55
+   ],
+   "expect": {
+    "c": 0.826823,
+    "touch": true,
+    "angles": [
+     8.658854,
+     35.821615,
+     45.47526,
+     45.47526
+    ]
+   }
+  },
+  {
+   "digit": "i",
+   "sphereCenter": [
+    0.006,
+    -0.052,
+    0.062
+   ],
+   "radius": 0.022,
+   "open": [
+    6,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    6,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.74349,
+    "touch": true,
+    "angles": [
+     6,
+     66.914063,
+     76.914063,
+     53.326823
+    ]
+   }
+  },
+  {
+   "digit": "m",
+   "sphereCenter": [
+    0.006,
+    -0.052,
+    0.062
+   ],
+   "radius": 0.022,
+   "open": [
+    0,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    0,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.69987,
+    "touch": true,
+    "angles": [
+     0,
+     62.988281,
+     72.988281,
+     50.491536
+    ]
+   }
+  },
+  {
+   "digit": "r",
+   "sphereCenter": [
+    0.006,
+    -0.052,
+    0.062
+   ],
+   "radius": 0.022,
+   "open": [
+    -5,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    -5,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 0.699219,
+    "touch": true,
+    "angles": [
+     -5,
+     62.929688,
+     72.929688,
+     50.449219
+    ]
+   }
+  },
+  {
+   "digit": "l",
+   "sphereCenter": [
+    0.006,
+    -0.052,
+    0.062
+   ],
+   "radius": 0.022,
+   "open": [
+    -10,
+    0,
+    10,
+    5
+   ],
+   "closed": [
+    -10,
+    90,
+    100,
+    70
+   ],
+   "expect": {
+    "c": 1,
+    "touch": false,
+    "angles": [
+     -10,
+     90,
+     100,
+     70
+    ]
+   }
+  }
+ ],
+ "thumbIK": [
+  {
+   "target": [
+    0.032895,
+    -0.072691,
+    0.084196
+   ],
+   "init": [
+    15,
+    10,
+    15,
+    15
+   ],
+   "rest": [
+    18,
+    8,
+    12,
+    12
+   ],
+   "expect": {
+    "maxErrorM": 0.001,
+    "referenceErr": 0.000425,
+    "referenceAngles": [
+     -1.5,
+     10,
+     44.8125,
+     53.4375
+    ]
+   }
+  },
+  {
+   "target": [
+    0.03373,
+    -0.07777,
+    0.096133
+   ],
+   "init": [
+    15,
+    10,
+    15,
+    15
+   ],
+   "rest": [
+    18,
+    8,
+    12,
+    12
+   ],
+   "expect": {
+    "maxErrorM": 0.001,
+    "referenceErr": 0.000322,
+    "referenceAngles": [
+     -4.875,
+     19,
+     22.5,
+     42.9375
+    ]
+   }
+  },
+  {
+   "target": [
+    0.034243,
+    -0.080896,
+    0.103479
+   ],
+   "init": [
+    15,
+    10,
+    15,
+    15
+   ],
+   "rest": [
+    18,
+    8,
+    12,
+    12
+   ],
+   "expect": {
+    "maxErrorM": 0.001,
+    "referenceErr": 0.000295,
+    "referenceAngles": [
+     -6.5625,
+     21.4375,
+     21.375,
+     15.375
+    ]
+   }
+  }
+ ],
+ "sigmaY": [
+  {
+   "moisture": 16,
+   "expectPa": 150000
+  },
+  {
+   "moisture": 18,
+   "expectPa": 80289.214278
+  },
+  {
+   "moisture": 20,
+   "expectPa": 42975.719529
+  },
+  {
+   "moisture": 21,
+   "expectPa": 31441.708073
+  },
+  {
+   "moisture": 22,
+   "expectPa": 23003.245027
+  },
+  {
+   "moisture": 24,
+   "expectPa": 12312.749794
+  },
+  {
+   "moisture": 26,
+   "expectPa": 6590.540044
+  },
+  {
+   "moisture": 28,
+   "expectPa": 3527.661878
+  }
+ ]
+}

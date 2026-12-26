@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>示范：姿势决定手能压出多大的力</title>
+</head>
+<body>
+<h1>姿势决定手能压出多大的力</h1>
+<p class="sub">2 米仿生机器人双手揉压一块泥。移动鼠标放手；<b>按住左键或空格</b>用力；<b>滚轮</b>调用力程度；<b>W / S</b> 调上身前倾；<b>1–4</b> 换手型。</p>
+<style>
+:root{
+  --page-bg:#ECEEF0; --page-panel:#F7F8F9; --page-ink:#1E2830; --page-ink2:#56636E;
+  --page-mute:#8C979F; --page-line:#D3D8DC; --page-accent:#D9481C; --page-clay:#9C6B47;
+  --page-sans:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  --page-mono:"Cascadia Mono",Consolas,"SF Mono",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 24px 28px;background:var(--page-bg);color:var(--page-ink);font-family:var(--page-sans);font-size:14px;line-height:1.5}
+h1{font-size:clamp(20px,2.6vw,28px);margin:0 0 4px;font-weight:650;letter-spacing:.2px}
+.sub{margin:0 0 14px;color:var(--page-ink2);max-width:920px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.stage{min-width:0}
+canvas#scene{width:100%;display:block;background:#F3F4F5;border:1px solid var(--page-line);cursor:crosshair;touch-action:none}
+.why{margin-top:12px;background:var(--page-panel);border-left:3px solid var(--page-accent);padding:12px 14px;min-height:96px}
+.why h3{margin:0 0 6px;font-size:13px;color:var(--page-ink2);font-weight:600}
+.why p{margin:4px 0}
+.why code{font-family:var(--page-mono);font-size:12.5px;background:#E6E9EB;padding:1px 4px}
+.panel{background:var(--page-panel);border:1px solid var(--page-line);padding:14px 14px 16px;min-width:0}
+.grp{margin-bottom:12px}
+.lab{font-size:12px;color:var(--page-mute);margin-bottom:4px;display:flex;justify-content:space-between}
+.lab span{font-family:var(--page-mono);color:var(--page-ink2)}
+.seg{display:flex;gap:0;border:1px solid var(--page-line)}
+.seg button{flex:1;border:0;background:transparent;padding:6px 0;font:inherit;font-size:13px;color:var(--page-ink2);cursor:pointer;border-right:1px solid var(--page-line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--page-ink);color:#fff}
+input[type=range]{width:100%;accent-color:var(--page-ink)}
+.big{font-family:var(--page-mono);font-size:34px;font-weight:600;line-height:1.1}
+.big small{font-size:15px;color:var(--page-ink2);font-weight:400}
+.bott{font-size:13px;margin:4px 0 10px;color:var(--page-ink2)}
+.bott b{color:var(--page-accent);font-weight:600}
+.bars{display:grid;grid-template-columns:44px 1fr 46px;gap:4px 8px;align-items:center;font-size:12px;margin-bottom:10px}
+.bars .t{color:var(--page-ink2)}
+.bars .v{font-family:var(--page-mono);text-align:right;color:var(--page-ink2)}
+.track{height:8px;background:#E2E6E9;position:relative}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--page-ink2)}
+.fill.hot{background:var(--page-accent)}
+.press{position:relative;height:10px;background:#E2E6E9;margin:4px 0 2px}
+.press .fill{background:var(--page-ink)}
+.press .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--page-accent)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:12.5px}
+.kv div:nth-child(even){font-family:var(--page-mono);text-align:right}
+canvas#poly{width:100%;height:auto;display:block;background:#F3F4F5;border:1px solid var(--page-line);margin-top:4px}
+.btn{margin-top:10px;width:100%;padding:7px 0;border:1px solid var(--page-ink);background:transparent;font:inherit;cursor:pointer}
+.btn:hover{background:#E6E9EB}
+.note{font-size:11.5px;color:var(--page-mute);margin-top:10px}
+</style>
+
+<div class="wrap">
+  <div class="stage">
+    <canvas id="scene"></canvas>
+    <div class="why" id="why"><h3>为什么</h3><p>把鼠标移到泥团上，按住左键试试。</p></div>
+  </div>
+  <aside class="panel">
+    <div class="grp"><div class="lab">站姿</div>
+      <div class="seg" id="segStance"><button data-v="stand">站立</button><button data-v="lunge">弓步</button><button data-v="kneel">跪姿</button></div></div>
+    <div class="grp"><div class="lab">手型（接触面积）</div>
+      <div class="seg" id="segGrip"><button data-v="palm">全掌</button><button data-v="heel">掌根</button><button data-v="fist">拳面</button><button data-v="thumb">拇指</button></div></div>
+    <div class="grp"><div class="lab">用手</div>
+      <div class="seg" id="segHands"><button data-v="2">双手</button><button data-v="1">单手</button></div></div>
+    <div class="grp"><div class="lab">上身前倾 <span id="vLean"></span></div><input type="range" id="sLean" min="-10" max="70" step="1"></div>
+    <div class="grp"><div class="lab">台面高度 <span id="vTable"></span></div><input type="range" id="sTable" min="0.30" max="1.10" step="0.01"></div>
+    <div class="grp"><div class="lab">泥料含水率 <span id="vMoist"></span></div><input type="range" id="sMoist" min="14" max="28" step="0.5"></div>
+    <div class="grp"><div class="lab">用力程度（占当前上限） <span id="vIntent"></span></div><input type="range" id="sIntent" min="0" max="100" step="1"></div>
+
+    <div class="lab">双手合力 / 当前姿势的上限</div>
+    <div class="big"><span id="fNow">0</span><small> / <span id="fCap">0</span> N</small></div>
+    <div class="bott" id="bott">瓶颈：—</div>
+
+    <div class="lab">每只手的压强 <span id="vPress"></span></div>
+    <div class="press"><div class="fill" id="pFill"></div><div class="mark" id="pMark"></div></div>
+    <div class="note" style="margin:0 0 10px">红线 = 泥的屈服强度。压强过线，泥才会流动。</div>
+
+    <div class="lab">各环节用量（100% = 极限）</div>
+    <div class="bars" id="bars"></div>
+
+    <div class="lab">各方向最大合力（当前姿势）</div>
+    <canvas id="poly" width="290" height="230"></canvas>
+
+    <div class="kv" style="margin-top:10px">
+      <div>肘关节弯曲</div><div id="kElbow">—</div>
+      <div>腕关节背伸</div><div id="kWrist">—</div>
+      <div>累计揉压功</div><div id="kWork">0 J</div>
+      <div>残留气泡（示意）</div><div id="kBubble">100%</div>
+    </div>
+    <button class="btn" id="reset">重置泥团</button>
+    <div class="note">力矩上限、体重 100 kg、泥的屈服曲线都是按量级估的游戏参数，不是实测值。侧视二维模型，双手视为同一姿势。</div>
+  </aside>
+</div>
+
+<script>
+/*PHYSICS-START*/
+const G = 9.81;
+// 2.0 m robot, segment lengths from Drillis–Contini fractions, masses from Dempster fractions (M = 100 kg)
+const BODY = { M:100, Lt:0.58, L1:0.372, L2:0.292, mHat:57.8, hatCom:0.36, mUA:2.8, mFA:1.6, mH:0.6, mLeg:32.2 };
+// per-arm joint torque limits [ccw, cw] in N·m. shoulder ccw = flexion; elbow ccw = flexion;
+// wrist ccw = extension (hand up); hip ccw = trunk extension (pull back)
+const TQ = { shoulder:[130,150], elbow:[110,90], wrist:[20,30], hip:[400,250] };
+const STANCES = {
+  stand:{ name:'站立', hipY:1.06, sup:[-0.07,0.23], legsX:0.00 },
+  lunge:{ name:'弓步', hipY:0.96, sup:[-0.50,0.42], legsX:-0.02 },
+  kneel:{ name:'跪姿', hipY:0.55, sup:[-0.50,0.06], legsX:-0.12 }
+};
+// d: contact offset from wrist (m); w: contact length in side view (m); A: contact area per hand (m^2)
+const GRIPS = {
+  palm :{ name:'全掌', d:0.085, w:0.10, A:0.0100, align:false, limit:Infinity },
+  heel :{ name:'掌根', d:0.030, w:0.05, A:0.0035, align:false, limit:Infinity },
+  fist :{ name:'拳面', d:0.095, w:0.06, A:0.0030, align:true,  limit:Infinity },
+  thumb:{ name:'拇指', d:0.120, w:0.02, A:0.0004, align:true,  limit:150 }
+};
+const MU_FEET = 0.6;
+function sigmaY(w){ return 150000*Math.exp(-(w-16)/3.2); }   // Pa, clay yield vs moisture %
+function normDeg(a){ a = a*180/Math.PI; while(a>180)a-=360; while(a<-180)a+=360; return a; }
+
+function twoLink(S,T,a,b){
+  const dx=T.x-S.x, dy=T.y-S.y; let r=Math.hypot(dx,dy), ok=true;
+  const rmax=a+b-1e-4, rmin=Math.abs(a-b)+1e-3;
+  if(r>rmax){ r=rmax; ok=false; } if(r<rmin){ r=rmin; ok=false; }
+  const ang=Math.atan2(dy,dx);
+  const c=(a*a+r*r-b*b)/(2*a*r), phi=Math.acos(Math.max(-1,Math.min(1,c)));
+  const q1=ang-phi;                       // elbow-down/back solution
+  return { E:{x:S.x+a*Math.cos(q1), y:S.y+a*Math.sin(q1)}, T:{x:S.x+r*Math.cos(ang), y:S.y+r*Math.sin(ang)}, ok };
+}
+
+function solvePose(cfg,C){
+  const stn=STANCES[cfg.stance], gr=GRIPS[cfg.grip], th=cfg.lean*Math.PI/180;
+  const H={x:0,y:stn.hipY};
+  const S={x:H.x+BODY.Lt*Math.sin(th), y:H.y+BODY.Lt*Math.cos(th)};
+  let E,W,Cc,ok;
+  if(!gr.align){                      // palm / heel: hand kept horizontal, palm down
+    const r=twoLink(S,{x:C.x-gr.d,y:C.y+0.025},BODY.L1,BODY.L2);
+    E=r.E; W=r.T; ok=r.ok; Cc={x:W.x+gr.d, y:W.y-0.025};
+  } else {                            // fist / thumb: wrist straight, force along forearm
+    const r=twoLink(S,C,BODY.L1,BODY.L2+gr.d);
+    E=r.E; Cc=r.T; ok=r.ok;
+    const k=BODY.L2/(BODY.L2+gr.d); W={x:E.x+(Cc.x-E.x)*k, y:E.y+(Cc.y-E.y)*k};
+  }
+  const q1=Math.atan2(E.y-S.y,E.x-S.x), q2=Math.atan2(W.y-E.y,W.x-E.x);
+  const handAng = gr.align ? q2 : 0;
+  return { H,S,E,W,C:Cc,ok,th,handAng, elbowFlex:normDeg(q2-q1), wristExt:normDeg(handAng-q2) };
+}
+
+function wristFactor(ext){ return ext<=55 ? 1 : Math.max(0.1, 1-Math.pow((ext-55)/30,2)); }
+
+// constraints of form c0 + c1*s >= 0, s = force per hand along unit direction u (force ON the environment)
+function buildConstraints(cfg,P,u){
+  const stn=STANCES[cfg.stance], gr=GRIPS[cfg.grip], nh=cfg.hands;
+  const {H,S,E,W,C}=P;
+  const armW=[ {m:BODY.mUA, x:S.x+0.436*(E.x-S.x)}, {m:BODY.mFA, x:E.x+0.43*(W.x-E.x)},
+               {m:BODY.mH,  x:W.x+0.07*Math.cos(P.handAng)} ];
+  const idle=[ {m:BODY.mUA,x:S.x}, {m:BODY.mFA,x:S.x+0.02}, {m:BODY.mH,x:S.x+0.03} ];
+  const upper=[ {m:BODY.mHat, x:H.x+BODY.hatCom*Math.sin(P.th)} ].concat(armW, nh===2?armW:idle);
+  const Mg=BODY.M*G;
+  let mx=BODY.mLeg*stn.legsX; for(const p of upper) mx+=p.m*p.x;
+  const xcm=mx/BODY.M;
+  const gT=(list,px)=>list.reduce((s,p)=>s+p.m*G*(p.x-px),0);   // torque needed to hold against gravity (ccw +)
+  const gS=gT(armW,S.x), gE=gT(armW.slice(1),E.x), gW=gT(armW.slice(2),W.x), gH=gT(upper,H.x);
+  const a=(J)=> (C.x-J.x)*u.y - (C.y-J.y)*u.x;                  // (J^T u)_i for a planar revolute joint
+  const aS=a(S), aE=a(E), aW=a(W), aH=nh*a(H);
+  const kw=gr.align?1:wristFactor(P.wristExt);
+  const cons=[];
+  const joint=(key,gq,aq,k)=>{ const [tp,tn]=TQ[key];
+    cons.push({id:key+'+', c0:tp*k-gq, c1:-aq}); cons.push({id:key+'-', c0:tn*k+gq, c1:aq}); };
+  joint('shoulder',gS,aS,1); joint('elbow',gE,aE,1); joint('wrist',gW,aW,kw); joint('hip',gH,aH,1);
+  cons.push({id:'lift', c0:Mg, c1:nh*u.y});                                    // feet stay on ground
+  cons.push({id:'fric', c0:MU_FEET*Mg, c1:MU_FEET*nh*u.y-nh*Math.abs(u.x)});  // feet don't slide
+  const mom=C.x*u.y-C.y*u.x, [heel,toe]=stn.sup;
+  cons.push({id:'heel', c0:Mg*(xcm-heel), c1:nh*(mom-heel*u.y)});              // CoP not behind heel
+  cons.push({id:'toe',  c0:Mg*(toe-xcm),  c1:nh*(toe*u.y-mom)});               // CoP not ahead of toe
+  if(isFinite(gr.limit)) cons.push({id:'grip', c0:gr.limit, c1:-1});
+  return { cons, xcm, Mg, nh, g:{shoulder:gS,elbow:gE,wrist:gW,hip:gH}, a:{shoulder:aS,elbow:aE,wrist:aW,hip:aH}, kw, mom };
+}
+
+function sRange(cons){
+  let smin=0, smax=Infinity, bott=null, low=null;
+  for(const c of cons){
+    if(c.c1<-1e-9){ const b=c.c0/(-c.c1); if(b<smax){ smax=b; bott=c.id; } }
+    else if(c.c1>1e-9){ const b=-c.c0/c.c1; if(b>smin){ smin=b; low=c.id; } }
+  }
+  return { smin, smax:Math.max(0,smax), bott, low, feasible: smin<=smax+1e-6 };
+}
+/*PHYSICS-END*/
+
+// ---------------- scene state ----------------
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL={ink:css('--page-ink'),ink2:css('--page-ink2'),mute:css('--page-mute'),line:css('--page-line'),acc:css('--page-accent'),clay:css('--page-clay')};
+const state={ stance:'stand', grip:'heel', hands:2, lean:25, table:0.85, moist:21, intent:0.9,
+              press:false, mouse:{x:0.47,y:1.05}, F:0, W:0, lastCx:null, vx:0 };
+const X0=0.22, X1=1.00, DX=0.005, N=Math.round((X1-X0)/DX);
+const h=new Float64Array(N);
+function resetClay(){
+  for(let i=0;i<N;i++){ const x=X0+(i+0.5)*DX; h[i]=0;
+    if(x>0.36&&x<0.60){ const t=Math.min(x-0.36,0.60-x)/0.025; h[i]=0.08*Math.min(1,0.6+0.4*t); } }
+  state.W=0;
+}
+resetClay();
+const cfgNow=()=>({stance:state.stance,grip:state.grip,lean:state.lean,hands:state.hands});
+function idxRange(x,w){ let i0=Math.floor((x-w/2-X0)/DX), i1=Math.floor((x+w/2-X0)/DX);
+  return [Math.max(0,Math.min(N-1,i0)), Math.max(0,Math.min(N-1,i1))]; }
+function deposit(V,from,dir,k){ let ws=0; for(let j=0;j<k;j++) ws+=k-j;
+  for(let j=0;j<k;j++){ const idx=Math.max(0,Math.min(N-1,from+dir*j)); h[idx]+=V*(k-j)/ws; } }
+function relax(slope,a,b,locked){ const lim=slope*DX;
+  for(let it=0;it<3;it++) for(let j=Math.max(0,a);j<Math.min(N-1,b);j++){
+    if(locked(j)||locked(j+1)) continue; const d=h[j]-h[j+1];
+    if(d>lim){ const m=(d-lim)*0.25; h[j]-=m; h[j+1]+=m; } else if(-d>lim){ const m=(-d-lim)*0.25; h[j]+=m; h[j+1]-=m; } } }
+
+let V={};   // last computed view data
+function step(dt){
+  const cfg=cfgNow(), gr=GRIPS[cfg.grip], top=state.table;
+  const T={x:state.mouse.x, y:state.mouse.y};
+  const overTable = T.x-gr.w/2 >= X0-0.02 && T.x+gr.w/2 <= X1+0.02;
+  const [i0,i1]=idxRange(T.x,gr.w);
+  let maxh=0; if(overTable) for(let i=i0;i<=i1;i++) maxh=Math.max(maxh,h[i]);
+  const surf = overTable ? top+maxh : 0;
+  const want = T.y < surf;
+  const P = solvePose(cfg, want?{x:T.x,y:surf}:{x:T.x,y:Math.max(T.y,surf)});
+  const contact = want && Math.abs(P.C.y-surf)<0.004 && Math.abs(P.C.x-T.x)<0.004;
+  const K=buildConstraints(cfg,P,{x:0,y:-1}), R=sRange(K.cons);
+  const nh=cfg.hands, Fcap=nh*R.smax, Fmin=nh*R.smin;
+  let Ft=0;
+  if(contact){ Ft = state.press ? Math.max(Fmin, state.intent*Fcap) : Fmin; Ft=Math.min(Ft,Fcap); }
+  state.F += (Ft-state.F)*Math.min(1,dt/0.12);
+  if(state.lastCx!==null) state.vx = 0.8*state.vx + 0.2*(P.C.x-state.lastCx)/Math.max(dt,1e-3);
+  state.lastCx=P.C.x;
+  const sig=sigmaY(state.moist);
+  let p=0, frac=1;
+  const locked=j=> contact && j>=i0 && j<=i1;
+  if(contact && maxh>0.0005){
+    let nc=0; for(let i=i0;i<=i1;i++) if(h[i]>=maxh-0.002) nc++;
+    frac=nc/(i1-i0+1); p=(state.F/nh)/(gr.A*frac);
+    if(p>sig){
+      const rate=Math.min(0.15,0.06*(p/sig-1));
+      const dh=Math.min(rate*dt, surf-T.y);
+      if(dh>0){
+        const newH=Math.max(0,maxh-dh); let Vr=0;
+        for(let i=i0;i<=i1;i++) if(h[i]>newH){ Vr+=h[i]-newH; h[i]=newH; }
+        const f=0.5+0.35*Math.max(-1,Math.min(1,state.vx/0.3));
+        const k=Math.max(3,Math.round((i1-i0+1)*0.6));
+        deposit(Vr*(1-f),i0-1,-1,k); deposit(Vr*f,i1+1,1,k);
+        state.W += state.F*(maxh-newH);
+        const n=i1-i0+1; relax(1.2,i0-3*n,i1+3*n,locked);
+      }
+    }
+  }
+  relax(Math.max(0.6,Math.min(40,sig/3000)),0,N,locked);
+  V={cfg,gr,P,K,R,contact,p,sig,Fcap,Fmin,T,i0,i1,surf,overTable,frac};
+}
+
+// ---------------- rendering ----------------
+const cv=$('scene'), ctx=cv.getContext('2d');
+const VIEW={x0:-0.72,x1:1.12,y0:-0.06,y1:2.12};
+let SC=300,DPR=1;
+function resize(){ const w=cv.clientWidth||700; const hh=w*(VIEW.y1-VIEW.y0)/(VIEW.x1-VIEW.x0);
+  cv.style.height=Math.round(hh)+'px'; DPR=window.devicePixelRatio||1;
+  cv.width=Math.round(w*DPR); cv.height=Math.round(hh*DPR); SC=w/(VIEW.x1-VIEW.x0); }
+const sx=x=>(x-VIEW.x0)*SC, sy=y=>(VIEW.y1-y)*SC;
+function seg(a,b,wm,col,cap){ ctx.strokeStyle=col; ctx.lineWidth=Math.max(1,wm*SC); ctx.lineCap=cap||'square';
+  ctx.beginPath(); ctx.moveTo(sx(a.x),sy(a.y)); ctx.lineTo(sx(b.x),sy(b.y)); ctx.stroke(); }
+function jointBox(p,r,col){ ctx.fillStyle=col; const s=r*SC; ctx.fillRect(sx(p.x)-s,sy(p.y)-s,2*s,2*s); }
+function text(t,x,y,col,al){ ctx.fillStyle=col||COL.ink2; ctx.font='12px '+css('--page-sans'); ctx.textAlign=al||'left'; ctx.fillText(t,sx(x),sy(y)); }
+
+function drawLegs(stance,col){
+  const L=[];
+  if(stance==='stand'){ L.push([{x:0,y:1.06},{x:0.01,y:0.56},0.13],[{x:0.01,y:0.56},{x:0,y:0.08},0.10],[{x:-0.07,y:0.035},{x:0.23,y:0.035},0.06]); }
+  if(stance==='lunge'){ L.push([{x:0,y:0.96},{x:0.30,y:0.53},0.13],[{x:0.30,y:0.53},{x:0.33,y:0.08},0.10],[{x:0.26,y:0.035},{x:0.42,y:0.035},0.06],
+                               [{x:0,y:0.96},{x:-0.22,y:0.50},0.13],[{x:-0.22,y:0.50},{x:-0.40,y:0.09},0.10],[{x:-0.50,y:0.035},{x:-0.34,y:0.035},0.06]); }
+  if(stance==='kneel'){ L.push([{x:0,y:0.55},{x:0.01,y:0.06},0.13],[{x:0.01,y:0.05},{x:-0.42,y:0.05},0.10],[{x:-0.50,y:0.03},{x:-0.40,y:0.03},0.05]); }
+  for(const [a,b,w] of L) seg(a,b,w,col);
+}
+function drawHand(P,gr,col){
+  if(!gr.align){
+    const tilt = gr===GRIPS.heel ? 0.25 : 0.0;
+    const tip={x:P.W.x+0.19*Math.cos(tilt), y:P.W.y+0.19*Math.sin(tilt)};
+    seg({x:P.W.x,y:P.W.y-0.005}, {x:P.W.x+0.11,y:P.W.y-0.005+0.11*Math.sin(tilt*0.5)}, 0.045, col,'butt');
+    seg({x:P.W.x+0.10,y:P.W.y+0.10*Math.sin(tilt*0.5)}, tip, 0.03, col,'butt');
+  } else {
+    const ux=(P.C.x-P.W.x), uy=(P.C.y-P.W.y), L=Math.hypot(ux,uy)||1;
+    const end={x:P.W.x+ux/L*(gr===GRIPS.thumb?0.08:0.095), y:P.W.y+uy/L*(gr===GRIPS.thumb?0.08:0.095)};
+    seg(P.W,end,0.075,col,'butt');
+    if(gr===GRIPS.thumb) seg(end,P.C,0.025,col,'butt');
+  }
+}
+function arrow(x,y0,y1,col,w){ ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=w;
+  ctx.beginPath(); ctx.moveTo(sx(x),sy(y0)); ctx.lineTo(sx(x),sy(y1)); ctx.stroke();
+  const dir=y1<y0?1:-1, X=sx(x), Y=sy(y1); ctx.beginPath(); ctx.moveTo(X,Y); ctx.lineTo(X-6,Y-9*dir); ctx.lineTo(X+6,Y-9*dir); ctx.closePath(); ctx.fill(); }
+
+function draw(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const W=cv.width/DPR, H=cv.height/DPR; ctx.clearRect(0,0,W,H);
+  const {P,K,R,gr,cfg}=V; if(!P) return;
+  // grid 0.25 m (terrain cell size)
+  ctx.strokeStyle='rgba(0,0,0,0.045)'; ctx.lineWidth=1;
+  for(let x=-0.75;x<=1.15;x+=0.25){ ctx.beginPath(); ctx.moveTo(sx(x),0); ctx.lineTo(sx(x),H); ctx.stroke(); }
+  for(let y=0;y<=2.1;y+=0.25){ ctx.beginPath(); ctx.moveTo(0,sy(y)); ctx.lineTo(W,sy(y)); ctx.stroke(); }
+  // ground
+  ctx.fillStyle='#D9DDE0'; ctx.fillRect(0,sy(0),W,H-sy(0));
+  seg({x:VIEW.x0,y:0},{x:VIEW.x1,y:0},0.004,COL.ink2,'butt');
+  // table
+  const top=state.table;
+  ctx.fillStyle='#C3C9CE'; ctx.fillRect(sx(X0-0.02),sy(top),(X1-X0+0.04)*SC,0.045*SC);
+  ctx.fillStyle='#AEB5BB'; ctx.fillRect(sx(X0+0.01),sy(top-0.045),0.04*SC,(top-0.045)*SC); ctx.fillRect(sx(X1-0.05),sy(top-0.045),0.04*SC,(top-0.045)*SC);
+  // clay columns (5 mm pixels)
+  const dark = Math.max(0,Math.min(1,(state.moist-14)/14));
+  ctx.fillStyle = `rgb(${Math.round(176-50*dark)},${Math.round(124-40*dark)},${Math.round(86-30*dark)})`;
+  for(let i=0;i<N;i++) if(h[i]>0.0005){ const q=Math.max(DX,Math.round(h[i]/DX)*DX); ctx.fillRect(Math.floor(sx(X0+i*DX)),sy(top+q),Math.ceil(DX*SC)+0.5,q*SC); }
+  // body
+  const bodyCol='#6B7883', farCol='#B4BCC2', nearCol=COL.ink;
+  drawLegs(cfg.stance,bodyCol);
+  if(cfg.hands===2){ seg(P.S,P.E,0.085,farCol); seg(P.E,P.W,0.07,farCol); }
+  seg(P.H,P.S,0.27,bodyCol,'butt');
+  const hd={x:P.S.x+0.21*Math.sin(P.th), y:P.S.y+0.21*Math.cos(P.th)}; jointBox(hd,0.10,bodyCol);
+  if(cfg.hands===1){ seg(P.S,{x:P.S.x,y:P.S.y-0.36},0.085,farCol); seg({x:P.S.x,y:P.S.y-0.36},{x:P.S.x+0.03,y:P.S.y-0.64},0.07,farCol); }
+  seg(P.S,P.E,0.085,nearCol); seg(P.E,P.W,0.07,nearCol); drawHand(P,gr,nearCol);
+  const bj = R.bott && R.bott.split(/[+-]/)[0];
+  for(const [k,pt] of [['hip',P.H],['shoulder',P.S],['elbow',P.E],['wrist',P.W]]){
+    const hot = V.contact && state.F>0.9*V.Fcap && bj===k;
+    jointBox(pt,0.022,hot?COL.acc:'#F3F4F5');
+    if(hot){ ctx.strokeStyle=COL.acc; ctx.lineWidth=2; ctx.strokeRect(sx(pt.x)-0.045*SC,sy(pt.y)-0.045*SC,0.09*SC,0.09*SC); }
+  }
+  // centre of mass & centre of pressure
+  const s=state.F/cfg.hands, N0=K.Mg-cfg.hands*s, xp=N0>1?(K.Mg*K.xcm+cfg.hands*s*K.mom)/N0:K.xcm;
+  ctx.setLineDash([4,4]); seg({x:K.xcm,y:0.02},{x:K.xcm,y:0.42},0.003,COL.ink2,'butt'); ctx.setLineDash([]);
+  text('重心',K.xcm+0.015,0.40,COL.ink2);
+  const [heel,toe]=STANCES[cfg.stance].sup;
+  seg({x:heel,y:-0.025},{x:toe,y:-0.025},0.012,COL.ink2,'butt');
+  const edge = Math.min(xp-heel,toe-xp) < 0.025 || !R.feasible;
+  ctx.fillStyle=edge?COL.acc:COL.ink; const X=sx(Math.max(heel-0.05,Math.min(toe+0.05,xp))), Y=sy(-0.04);
+  ctx.beginPath(); ctx.moveTo(X,Y-7); ctx.lineTo(X-6,Y+4); ctx.lineTo(X+6,Y+4); ctx.closePath(); ctx.fill();
+  text('压力中心',Math.max(heel-0.05,Math.min(toe+0.05,xp))+0.03,-0.055,edge?COL.acc:COL.ink2);
+  // force arrow
+  if(V.contact && state.F>2){ const len=Math.min(0.30,state.F/1000*0.18), ax=P.C.x+gr.w/2+0.035;
+    arrow(ax,P.C.y+0.02+len,P.C.y+0.02,COL.acc,3); text(Math.round(state.F)+' N',ax+0.02,P.C.y+0.03+len*0.5,COL.acc); }
+  // target
+  ctx.strokeStyle=COL.mute; ctx.lineWidth=1; const tx=sx(V.T.x), ty=sy(V.T.y);
+  ctx.beginPath(); ctx.moveTo(tx-6,ty); ctx.lineTo(tx+6,ty); ctx.moveTo(tx,ty-6); ctx.lineTo(tx,ty+6); ctx.stroke();
+  if(!P.ok && !V.contact) text('够不到',V.T.x+0.02,V.T.y+0.02,COL.acc);
+}
+
+// force-capacity polygon
+const pc=$('poly'), pctx=pc.getContext('2d');
+function drawPoly(){
+  const {P,cfg}=V; if(!P) return;
+  const dpr=window.devicePixelRatio||1, Wd=pc.clientWidth||290, Hd=Wd*230/290;
+  if(pc.width!==Math.round(Wd*dpr)){ pc.width=Math.round(Wd*dpr); pc.height=Math.round(Hd*dpr); }
+  pctx.setTransform(dpr,0,0,dpr,0,0); pctx.clearRect(0,0,Wd,Hd);
+  const cx=Wd/2, cy=Hd/2, k=(Math.min(Wd,Hd)/2-14)/1200;
+  pctx.strokeStyle='rgba(0,0,0,0.10)'; pctx.lineWidth=1;
+  for(const r of [500,1000]){ pctx.beginPath(); pctx.arc(cx,cy,r*k,0,Math.PI*2); pctx.stroke(); }
+  pctx.beginPath(); pctx.moveTo(cx-1200*k,cy); pctx.lineTo(cx+1200*k,cy); pctx.moveTo(cx,cy-1200*k); pctx.lineTo(cx,cy+1200*k); pctx.stroke();
+  pctx.fillStyle=COL.mute; pctx.font='11px '+css('--page-sans');
+  pctx.textAlign='left'; pctx.fillText('前',cx+1200*k-12,cy-4); pctx.fillText('后',cx-1200*k+2,cy-4);
+  pctx.fillText('上',cx+4,cy-1200*k+10); pctx.fillText('下压',cx+4,cy+1200*k-2);
+  pctx.fillText('500 N',cx+500*k*0.71+2,cy-500*k*0.71); pctx.fillText('1000 N',cx+1000*k*0.71+2,cy-1000*k*0.71);
+  const pts=[];
+  for(let i=0;i<72;i++){ const a=i/72*Math.PI*2, u={x:Math.cos(a),y:Math.sin(a)};
+    const r=sRange(buildConstraints(cfg,P,u).cons); const F=r.feasible?cfg.hands*r.smax:0; pts.push([cx+u.x*F*k, cy-u.y*F*k]); }
+  pctx.beginPath(); pts.forEach((p,i)=>i?pctx.lineTo(p[0],p[1]):pctx.moveTo(p[0],p[1])); pctx.closePath();
+  pctx.fillStyle='rgba(217,72,28,0.12)'; pctx.fill(); pctx.strokeStyle=COL.acc; pctx.lineWidth=1.5; pctx.stroke();
+  if(state.F>2){ pctx.strokeStyle=COL.ink; pctx.lineWidth=2.5; pctx.beginPath(); pctx.moveTo(cx,cy); pctx.lineTo(cx,cy+state.F*k); pctx.stroke(); }
+}
+
+// ---------------- panel ----------------
+const NAMES={'shoulder+':'肩前屈','shoulder-':'肩后伸（往下压）','elbow+':'肘屈','elbow-':'肘伸（肱三头肌）','wrist+':'腕背伸','wrist-':'腕掌屈',
+  'hip+':'腰背伸（撑住前倾的上身）','hip-':'腹部前屈（把上身往下拉）','lift':'体重（再用力身体就离地）','fric':'脚底摩擦','heel':'平衡：向后倒','toe':'平衡：向前倒','grip':'拇指极限'};
+const BAR_ITEMS=[['肩','shoulder'],['肘','elbow'],['腕','wrist'],['腰','hip'],['体重','lift'],['平衡','bal']];
+$('bars').innerHTML=BAR_ITEMS.map(([t,k])=>`<div class="t">${t}</div><div class="track"><div class="fill" id="b_${k}"></div></div><div class="v" id="v_${k}">0%</div>`).join('');
+function usage(){
+  const {K,cfg}=V; const s=state.F/cfg.hands, out={};
+  for(const k of ['shoulder','elbow','wrist','hip']){ const [tp,tn]=TQ[k], kk=k==='wrist'?K.kw:1;
+    const tau=K.g[k]+s*K.a[k]; out[k]=[tau>=0?tau/(tp*kk):-tau/(tn*kk), tau]; }
+  out.lift=[state.F/K.Mg,0];
+  const [heel,toe]=STANCES[cfg.stance].sup, N0=K.Mg-cfg.hands*s, xp=N0>1?(K.Mg*K.xcm+cfg.hands*s*K.mom)/N0:K.xcm, mid=(heel+toe)/2;
+  out.bal=[xp<mid?(mid-xp)/(mid-heel):(xp-mid)/(toe-mid),0];
+  return out;
+}
+const f0=n=>Math.round(n).toLocaleString('en-US');
+function explain(){
+  const {P,R,K,gr,cfg,contact,p,sig,Fcap,Fmin}=V; const out=[];
+  const cm=(a,b)=>Math.abs(Math.round((a-b)*100));
+  if(!R.feasible){
+    out.push(`<p><b>这个姿势维持不住。</b>需要手至少撑住 ${f0(Fmin)} N，但手只能出 ${f0(Fcap)} N。把上身收回来一点。</p>`);
+  } else if(R.smin>1){
+    const why = R.low==='toe' ? '重心已经越过脚尖' : '上身前倾太多，腰背撑不住自身重量';
+    out.push(`<p><b>${why}</b>，必须靠手撑在台面上，至少 ${f0(Fmin)} N。一松手就会往前倒。</p>`);
+  }
+  if(!contact){ out.push(`<p>手没碰到东西。把手放到泥团上再按住左键。</p>`); $('why').innerHTML='<h3>为什么</h3>'+out.join(''); return; }
+  const fh=state.F/cfg.hands, b=R.bott;
+  let bt='';
+  if(b==='elbow-') bt=`肘弯曲 ${Math.round(P.elbowFlex)}°，接触点在肘前方 ${cm(P.C.x,P.E.x)} cm，每 1 N 下压要肱三头肌出 ${((P.C.x-P.E.x)).toFixed(2)} N·m，上限 90 N·m。把手移到肩膀正下方、手臂伸直，力就由骨骼直接传下去。`;
+  else if(b==='shoulder-') bt=`接触点在肩前方 ${cm(P.C.x,P.S.x)} cm，靠肩后伸往下压，上限 150 N·m。上身再前倾，让肩膀到手的正上方。`;
+  else if(b==='wrist-') bt=`接触点在腕前方 ${cm(P.C.x,P.W.x)} cm，腕掌屈只有约 30 N·m${P.wristExt>55?`，而且腕已背伸 ${Math.round(P.wristExt)}°，肌肉被拉长后更弱`:''}。换掌根或拳面，让力靠近腕关节。`;
+  else if(b==='hip-') bt=`前倾上身的重量已经全压上去了，再加力要靠腹部把上身往下拉，上限约 250 N·m。`;
+  else if(b==='lift') bt=`合力已接近体重 ${f0(K.Mg)} N，再用力身体就被顶离地面。徒手压力的天花板就在这里，更大的力要靠锤击（动能）、杠杆或者用脚踩。`;
+  else if(b==='heel') bt=`手在压力中心前方往下压，台面把你往后推，压力中心已经到了脚跟。上身再前倾，或换弓步把后脚撑远。`;
+  else if(b==='grip') bt=`拇指单指约 150 N 就是上限，但接触面只有 4 cm²，压强很高。`;
+  else if(b) bt=`瓶颈在${NAMES[b]}。`;
+  if(bt) out.push(`<p><b>上限 ${f0(Fcap)} N，卡在${NAMES[b]}。</b>${bt}</p>`);
+  if(V.surf>state.table+0.0005){
+    out.push(`<p><code>压强 = ${f0(fh)} N ÷ ${(gr.A*V.frac*1e4).toFixed(0)} cm² = ${(p/1000).toFixed(0)} kPa</code>，含水率 ${state.moist}% 的泥屈服强度约 <code>${(sig/1000).toFixed(0)} kPa</code>。`+
+      (p>sig?'压强超过屈服强度，泥向两侧挤出去。':'压强不够，泥只会弹性回弹，留不下压痕。换更小的接触面，或者加水。')+
+      (state.moist>=25?' 这么湿的泥会粘手（本示范没模拟粘附）。':'')+(state.moist<=17?' 这么干的泥揉压时边缘会开裂（本示范没模拟裂纹）。':'')+'</p>');
+  } else out.push('<p>压在台面上了，台面不变形。</p>');
+  $('why').innerHTML='<h3>为什么</h3>'+out.join('');
+}
+let tick=0;
+function panel(){
+  const {R,P,cfg,p,sig,Fcap}=V; if(!P) return;
+  $('fNow').textContent=f0(state.F); $('fCap').textContent=R.feasible?f0(Fcap):'0';
+  $('bott').innerHTML='瓶颈：<b>'+(R.bott?NAMES[R.bott]:'—')+'</b>';
+  const pmax=Math.max(sig*2.2,p*1.05,1);
+  $('pFill').style.width=Math.min(100,p/pmax*100)+'%'; $('pMark').style.left=(sig/pmax*100)+'%';
+  $('vPress').textContent=(p/1000).toFixed(0)+' / '+(sig/1000).toFixed(0)+' kPa';
+  const u=usage();
+  for(const [,k] of BAR_ITEMS){ const v=Math.max(0,u[k][0]); const el=$('b_'+k);
+    el.style.width=Math.min(100,v*100)+'%'; el.className='fill'+(v>0.9?' hot':''); $('v_'+k).textContent=Math.round(v*100)+'%'; }
+  $('kElbow').textContent=Math.round(P.elbowFlex)+'°';
+  $('kWrist').textContent=GRIPS[cfg.grip].align?'0°（伸直）':Math.round(P.wristExt)+'°'+(P.wristExt>70?' 过伸':'');
+  $('kWork').textContent=f0(state.W)+' J';
+  $('kBubble').textContent=Math.round(100*Math.exp(-state.W/400))+'%';
+  explain(); drawPoly();
+}
+
+// ---------------- input ----------------
+function setSeg(id,key,val){ document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v==String(val))); }
+function syncUI(){
+  setSeg('segStance','stance',state.stance); setSeg('segGrip','grip',state.grip); setSeg('segHands','hands',state.hands);
+  $('sLean').value=state.lean; $('vLean').textContent=state.lean+'°';
+  $('sTable').value=state.table; $('vTable').textContent=state.table.toFixed(2)+' m';
+  $('sMoist').value=state.moist; $('vMoist').textContent=state.moist+'%';
+  $('sIntent').value=Math.round(state.intent*100); $('vIntent').textContent=Math.round(state.intent*100)+'%';
+}
+$('segStance').onclick=e=>{ const v=e.target.dataset.v; if(!v) return; state.stance=v;
+  if(v==='kneel'&&state.table>0.6) state.table=0.45; if(v!=='kneel'&&state.table<0.6) state.table=0.85; syncUI(); };
+$('segGrip').onclick=e=>{ const v=e.target.dataset.v; if(v){ state.grip=v; syncUI(); } };
+$('segHands').onclick=e=>{ const v=e.target.dataset.v; if(v){ state.hands=+v; syncUI(); } };
+$('sLean').oninput=e=>{ state.lean=+e.target.value; syncUI(); };
+$('sTable').oninput=e=>{ state.table=+e.target.value; syncUI(); };
+$('sMoist').oninput=e=>{ state.moist=+e.target.value; syncUI(); };
+$('sIntent').oninput=e=>{ state.intent=+e.target.value/100; syncUI(); };
+$('reset').onclick=()=>resetClay();
+function toWorld(e){ const r=cv.getBoundingClientRect(); return {x:VIEW.x0+(e.clientX-r.left)/SC, y:VIEW.y1-(e.clientY-r.top)/SC}; }
+cv.addEventListener('pointermove',e=>{ state.mouse=toWorld(e); });
+cv.addEventListener('pointerdown',e=>{ state.mouse=toWorld(e); state.press=true; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointerup',()=>{ state.press=false; });
+cv.addEventListener('pointercancel',()=>{ state.press=false; });
+cv.addEventListener('wheel',e=>{ e.preventDefault(); state.intent=Math.max(0,Math.min(1,state.intent+(e.deltaY<0?0.05:-0.05))); syncUI(); },{passive:false});
+window.addEventListener('keydown',e=>{
+  if(e.key===' '){ state.press=true; e.preventDefault(); }
+  else if(e.key==='w'||e.key==='W'){ state.lean=Math.min(70,state.lean+2); syncUI(); }
+  else if(e.key==='s'||e.key==='S'){ state.lean=Math.max(-10,state.lean-2); syncUI(); }
+  else if('1234'.includes(e.key)&&e.key.length===1){ state.grip=['palm','heel','fist','thumb'][+e.key-1]; syncUI(); }
+});
+window.addEventListener('keyup',e=>{ if(e.key===' ') state.press=false; });
+window.addEventListener('resize',resize);
+
+resize(); syncUI();
+let last=performance.now();
+function frame(now){ const dt=Math.min(0.033,(now-last)/1000); last=now; step(dt); draw(); if((tick++%4)===0) panel(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

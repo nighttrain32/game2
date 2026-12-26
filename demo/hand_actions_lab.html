@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手部动作实验台</title>
+<style>
+:root{--page-bg:#E4E5E2;--page-panel:rgba(249,249,247,0.93);--page-ink:#1F262C;--page-ink2:#55606A;--page-mute:#8D959C;--page-line:#D1D5D6;--page-accent:#D9481C;
+--page-sans:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;--page-mono:"Cascadia Mono",Consolas,"SF Mono",monospace}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--page-bg);font-family:var(--page-sans);color:var(--page-ink)}
+#app{position:relative;width:100%;height:100vh;min-height:600px}
+#c{display:block;width:100%;height:100%;cursor:crosshair}
+.hud{position:absolute;font-size:13px;line-height:1.5}
+#top{left:14px;top:10px;pointer-events:none}
+#top h1{font-size:18px;margin:0 0 2px;font-weight:650}
+#mode{font-family:var(--page-mono);font-size:12px;color:var(--page-ink2);background:var(--page-panel);padding:1px 6px;display:inline-block}
+#acts{left:14px;top:66px;display:flex;flex-direction:column;gap:2px;width:138px}
+#acts button{text-align:left;border:0;background:var(--page-panel);font:inherit;font-size:13px;padding:5px 9px;cursor:pointer;color:var(--page-ink2)}
+#acts button b{font-family:var(--page-mono);color:var(--page-mute);margin-right:8px;font-weight:500}
+#acts button:hover{background:#fff}
+#acts button.on{background:var(--page-ink);color:#fff}
+#acts button.on b{color:#C3C9CE}
+#panel{right:14px;top:10px;width:300px;background:var(--page-panel);border:1px solid var(--page-line);padding:10px 12px}
+#pt{font-size:16px;font-weight:650;margin-bottom:4px}
+#kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:12.5px}
+#kv div:nth-child(odd){color:var(--page-ink2)}
+#kv div:nth-child(even){font-family:var(--page-mono);text-align:right}
+#why{left:166px;bottom:38px;max-width:min(640px,calc(100% - 500px));min-width:280px;background:var(--page-panel);border-left:3px solid var(--page-accent);padding:8px 12px}
+#why code{font-family:var(--page-mono);font-size:12px;background:#E7E9E8;padding:0 4px}
+#keys{left:14px;bottom:10px;font-size:12px;color:var(--page-ink2);background:var(--page-panel);padding:2px 6px;pointer-events:none}
+@media (max-width:900px){#panel{width:230px;font-size:12px}#why{left:14px;max-width:calc(100% - 28px);bottom:64px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+  <div class="hud" id="top"><h1>手部动作实验台</h1><div id="mode"></div></div>
+  <div class="hud" id="acts"></div>
+  <div class="hud" id="panel"><div id="pt"></div><div id="kv"></div></div>
+  <div class="hud" id="why"></div>
+  <div class="hud" id="keys">1–9 选动作 · 左键按住 = 用力 · 鼠标 = 落点/方向 · 右键拖动 = 转视角 · 滚轮 = 第一人称 ↔ 环绕 · R/F 用力大小 · T/G 含水率 · C 站立/弓步 · W/S 前后 · M 换重物 · H 重置 · V 力箭头</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160/build/three.min.js"></script>
+<script>
+/*HAND-KIN-START*/
+// ===== 手部运动学（纯数学，不依赖 three.js；Grok 移植到 C# 时逐行对应）=====
+// 右手局部坐标：原点 = 腕关节中心；+Z = 指尖方向（远端）；+Y = 手背；+X = 拇指一侧（桡侧）。
+// 左手 = 右手整体沿 X 镜像。单位：米、度。
+const D2R=Math.PI/180;
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]), nrm=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l];};
+const lerpA=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const qX=a=>[Math.sin(a/2),0,0,Math.cos(a/2)], qY=a=>[0,Math.sin(a/2),0,Math.cos(a/2)];
+function qMul(a,b){return [a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1], a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
+  a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3], a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];}
+function qRot(q,v){const x=q[0],y=q[1],z=q[2],w=q[3];
+  const tx=2*(y*v[2]-z*v[1]), ty=2*(z*v[0]-x*v[2]), tz=2*(x*v[1]-y*v[0]);
+  return [v[0]+w*tx+(y*tz-z*ty), v[1]+w*ty+(z*tx-x*tz), v[2]+w*tz+(x*ty-y*tx)];}
+function qFromBasis(X,Y,Z){const m00=X[0],m10=X[1],m20=X[2],m01=Y[0],m11=Y[1],m21=Y[2],m02=Z[0],m12=Z[1],m22=Z[2];
+  const tr=m00+m11+m22; let x,y,z,w;
+  if(tr>0){const s=0.5/Math.sqrt(tr+1); w=0.25/s; x=(m21-m12)*s; y=(m02-m20)*s; z=(m10-m01)*s;}
+  else if(m00>m11&&m00>m22){const s=2*Math.sqrt(1+m00-m11-m22); w=(m21-m12)/s; x=0.25*s; y=(m01+m10)/s; z=(m02+m20)/s;}
+  else if(m11>m22){const s=2*Math.sqrt(1+m11-m00-m22); w=(m02-m20)/s; x=(m01+m10)/s; y=0.25*s; z=(m12+m21)/s;}
+  else {const s=2*Math.sqrt(1+m22-m00-m11); w=(m10-m01)/s; x=(m02+m20)/s; y=(m12+m21)/s; z=0.25*s;}
+  return [x,y,z,w];}
+// 2.0 m 身材：普通成年男性手 × 1.15。b = 掌指关节（拇指为腕掌关节）位置；L = 三节长度；w/t = 宽/厚；s = 自然张开角
+const HAND={
+  t:{b:[0.026,-0.016,0.030],L:[0.050,0.038,0.030],w:0.024,t:0.021,s:0},
+  i:{b:[0.034,0.000,0.100],L:[0.052,0.030,0.022],w:0.0200,t:0.0180,s:4},
+  m:{b:[0.011,0.002,0.106],L:[0.057,0.034,0.024],w:0.0210,t:0.0185,s:0},
+  r:{b:[-0.012,0.000,0.101],L:[0.054,0.033,0.023],w:0.0195,t:0.0175,s:-4},
+  l:{b:[-0.033,-0.004,0.090],L:[0.043,0.025,0.021],w:0.0165,t:0.0155,s:-9}
+};
+const DIG=['t','i','m','r','l'];
+const TAPER=[1,0.92,0.85];
+// 关节限位（度）。四指 [侧摆, 掌指, 近节指间, 远节指间]；拇指 [腕掌外展, 腕掌屈, 掌指, 指间]
+const LIM={t:[[-35,70],[-25,60],[-15,65],[-20,85]], f:[[-22,22],[-30,95],[0,110],[-10,85]]};
+// 拇指静止朝向：掌骨指向 远端+桡侧+掌侧；屈曲方向朝向掌心偏尺侧
+const QT0=(()=>{const Z=nrm([0.60,-0.22,0.77]); let Y=[0.62,0.78,0]; Y=nrm(sub(Y,scl(Z,dot(Y,Z)))); return qFromBasis(cross(Y,Z),Y,Z);})();
+function segQuat0(k,a){ return k==='t' ? qMul(qMul(QT0,qY(a[0]*D2R)),qX(a[1]*D2R)) : qMul(qY((HAND[k].s+a[0])*D2R),qX(a[1]*D2R)); }
+function digitFK(k,a){
+  const H=HAND[k], q0=segQuat0(k,a), p0=H.b, p1=add(p0,qRot(q0,[0,0,H.L[0]]));
+  const q1=qMul(q0,qX(a[2]*D2R)), p2=add(p1,qRot(q1,[0,0,H.L[1]]));
+  const q2=qMul(q1,qX(a[3]*D2R)), p3=add(p2,qRot(q2,[0,0,H.L[2]]));
+  return {p:[p0,p1,p2,p3], q:[q0,q1,q2]};
+}
+function segRadius(k,i){ const H=HAND[k]; return (k==='t'&&i===0? H.t*1.2 : H.t*TAPER[i])/2; }
+function padPoint(k,fk){ const H=HAND[k], t=H.t*TAPER[2]; return add(fk.p[2],qRot(fk.q[2],[0,-t*0.45,H.L[2]*0.55])); }
+function padNormal(fk){ return qRot(fk.q[2],[0,-1,0]); }
+function nailPoint(k,fk){ const H=HAND[k], t=H.t*TAPER[2]; return add(fk.p[2],qRot(fk.q[2],[0,t*0.5,H.L[2]*0.62])); }
+function nailNormal(fk){ return qRot(fk.q[2],[0,1,0]); }
+function segSegDist(p1,q1,p2,q2){
+  const d1=sub(q1,p1), d2=sub(q2,p2), r=sub(p1,p2), a=dot(d1,d1), e=dot(d2,d2), f=dot(d2,r); let s=0,t=0;
+  if(a<1e-12&&e<1e-12) return len(r);
+  if(a<1e-12){ t=clamp(f/e,0,1); }
+  else { const c=dot(d1,r);
+    if(e<1e-12){ s=clamp(-c/a,0,1); }
+    else { const b=dot(d1,d2), den=a*e-b*b; s=den>1e-14?clamp((b*f-c*e)/den,0,1):0; t=(b*s+f)/e;
+      if(t<0){ t=0; s=clamp(-c/a,0,1); } else if(t>1){ t=1; s=clamp((b-c)/a,0,1); } } }
+  return len(sub(add(p1,scl(d1,s)),add(p2,scl(d2,t))));
+}
+// 碰撞体：胶囊 {a,b,r}（a=b 即球），坐标为手局部
+// pl = 平面 {n,d}（手局部），用于桌面：手指不准穿进桌子
+function digitHits(k,fk,col,squish,pl){
+  for(let i=(k==='t'?1:0);i<3;i++){ const r=segRadius(k,i);
+    if(col && segSegDist(fk.p[i],fk.p[i+1],col.a,col.b) < r+col.r-squish) return true;
+    if(pl && dot(pl.n,fk.p[i+1])-pl.d < r-squish*0.5) return true; }
+  return false;
+}
+// 卷曲到接触：从 open 姿势向 closed 姿势插值，第一次碰到物体就停。返回 {c, a}
+function curlToContact(k,open,closed,col,pl){
+  const N=24; let prev=0;
+  for(let i=1;i<=N;i++){ const c=i/N;
+    if(digitHits(k,digitFK(k,lerpA(open,closed,c)),col,0.0015,pl)){
+      let lo=prev, hi=c; for(let it=0;it<6;it++){ const m=(lo+hi)/2; if(digitHits(k,digitFK(k,lerpA(open,closed,m)),col,0.0015,pl)) hi=m; else lo=m; }
+      return {c:lo, a:lerpA(open,closed,lo), touch:true};
+    }
+    prev=c;
+  }
+  return {c:1, a:closed.slice(), touch:false};
+}
+// 拇指数值 IK：让拇指指腹到达 target（手局部），坐标下降 + 关节限位 + 向 rest 姿势的弱正则
+function thumbIK(target,init,rest){
+  let a=init.slice(), step=6;
+  const cost=b=>{ const e=sub(padPoint('t',digitFK('t',b)),target); let r=0; for(let j=0;j<4;j++){ const d=(b[j]-rest[j])/60; r+=d*d; } return dot(e,e)+2e-7*r; };
+  let best=cost(a);
+  for(let it=0;it<40&&step>0.15;it++){
+    let imp=false;
+    for(let j=0;j<4;j++) for(const sg of [1,-1]){ const b=a.slice(); b[j]=clamp(b[j]+sg*step,LIM.t[j][0],LIM.t[j][1]); const c=cost(b); if(c<best){ best=c; a=b; imp=true; } }
+    if(!imp) step*=0.5;
+  }
+  return {a, err:Math.sqrt(Math.max(0,best))};
+}
+/*HAND-KIN-END*/
+
+/*BODY-START*/
+// ===== 全身发力能力（与 hand_force_demo.html 相同；平面矢状面模型）=====
+const G=9.81;
+const BODY={M:100,Lt:0.58,L1:0.372,L2:0.292,mHat:57.8,hatCom:0.36,mUA:2.8,mFA:1.6,mH:0.6,mLeg:32.2};
+const TQ={shoulder:[130,150],elbow:[110,90],wrist:[20,30],hip:[400,250]};
+const STANCES={stand:{name:'站立',hipY:1.06,sup:[-0.07,0.23],legsX:0.00},lunge:{name:'弓步',hipY:0.96,sup:[-0.50,0.42],legsX:-0.02}};
+const GRIPS={palm:{name:'全掌',d:0.085,w:0.10,A:0.0100,align:false,limit:Infinity},heel:{name:'掌根',d:0.030,w:0.05,A:0.0035,align:false,limit:Infinity}};
+const MU_FEET=0.6;
+function sigmaY(w){return 150000*Math.exp(-(w-16)/3.2);}
+function normDeg(a){a=a*180/Math.PI;while(a>180)a-=360;while(a<-180)a+=360;return a;}
+function twoLink(S,T,a,b){const dx=T.x-S.x,dy=T.y-S.y;let r=Math.hypot(dx,dy),ok=true;const rmax=a+b-1e-4,rmin=Math.abs(a-b)+1e-3;
+  if(r>rmax){r=rmax;ok=false;}if(r<rmin){r=rmin;ok=false;}const ang=Math.atan2(dy,dx);
+  const c=(a*a+r*r-b*b)/(2*a*r),phi=Math.acos(Math.max(-1,Math.min(1,c))),q1=ang-phi;
+  return {E:{x:S.x+a*Math.cos(q1),y:S.y+a*Math.sin(q1)},T:{x:S.x+r*Math.cos(ang),y:S.y+r*Math.sin(ang)},ok};}
+function solvePose(cfg,C){const stn=STANCES[cfg.stance],gr=GRIPS[cfg.grip],th=cfg.lean*Math.PI/180;const H={x:0,y:stn.hipY};
+  const S={x:H.x+BODY.Lt*Math.sin(th),y:H.y+BODY.Lt*Math.cos(th)};
+  const r=twoLink(S,{x:C.x-gr.d,y:C.y+0.025},BODY.L1,BODY.L2);const E=r.E,W=r.T,Cc={x:W.x+gr.d,y:W.y-0.025};
+  const q1=Math.atan2(E.y-S.y,E.x-S.x),q2=Math.atan2(W.y-E.y,W.x-E.x);
+  return {H,S,E,W,C:Cc,ok:r.ok,th,handAng:0,elbowFlex:normDeg(q2-q1),wristExt:normDeg(-q2)};}
+function wristFactor(ext){return ext<=55?1:Math.max(0.1,1-Math.pow((ext-55)/30,2));}
+function buildConstraints(cfg,P,u){const stn=STANCES[cfg.stance],nh=cfg.hands,{H,S,E,W,C}=P;
+  const armW=[{m:BODY.mUA,x:S.x+0.436*(E.x-S.x)},{m:BODY.mFA,x:E.x+0.43*(W.x-E.x)},{m:BODY.mH,x:W.x+0.07}];
+  const upper=[{m:BODY.mHat,x:H.x+BODY.hatCom*Math.sin(P.th)}].concat(armW,armW);const Mg=BODY.M*G;
+  let mx=BODY.mLeg*stn.legsX;for(const p of upper)mx+=p.m*p.x;const xcm=mx/BODY.M;
+  const gT=(l,px)=>l.reduce((s,p)=>s+p.m*G*(p.x-px),0);
+  const gS=gT(armW,S.x),gE=gT(armW.slice(1),E.x),gW=gT(armW.slice(2),W.x),gH=gT(upper,H.x);
+  const a=J=>(C.x-J.x)*u.y-(C.y-J.y)*u.x;const aS=a(S),aE=a(E),aW=a(W),aH=nh*a(H);
+  const kw=wristFactor(Math.abs(P.wristExt));const cons=[];
+  const joint=(k,gq,aq,kk)=>{const [tp,tn]=TQ[k];cons.push({id:k+'+',c0:tp*kk-gq,c1:-aq});cons.push({id:k+'-',c0:tn*kk+gq,c1:aq});};
+  joint('shoulder',gS,aS,1);joint('elbow',gE,aE,1);joint('wrist',gW,aW,kw);joint('hip',gH,aH,1);
+  cons.push({id:'lift',c0:Mg,c1:nh*u.y});cons.push({id:'fric',c0:MU_FEET*Mg,c1:MU_FEET*nh*u.y-nh*Math.abs(u.x)});
+  const mom=C.x*u.y-C.y*u.x,[heel,toe]=stn.sup;
+  cons.push({id:'heel',c0:Mg*(xcm-heel),c1:nh*(mom-heel*u.y)});cons.push({id:'toe',c0:Mg*(toe-xcm),c1:nh*(toe*u.y-mom)});
+  return {cons,xcm,Mg};}
+function sRange(cons){let smin=0,smax=Infinity,bott=null;for(const c of cons){
+  if(c.c1<-1e-9){const b=c.c0/(-c.c1);if(b<smax){smax=b;bott=c.id;}}else if(c.c1>1e-9){const b=-c.c0/c.c1;if(b>smin)smin=b;}}
+  return {smin,smax:Math.max(0,smax),bott,feasible:smin<=smax+1e-6};}
+const BOTT={'shoulder+':'肩前屈','shoulder-':'肩后伸','elbow+':'肘屈','elbow-':'肘伸（肱三头肌）','wrist+':'腕背伸','wrist-':'腕掌屈',
+  'hip+':'腰背伸','hip-':'腹部前屈','lift':'体重','fric':'脚底摩擦','heel':'平衡：向后倒','toe':'平衡：向前倒'};
+/*BODY-END*/
+
+// =================== 场景 ===================
+const $=id=>document.getElementById(id);
+const V3=THREE.Vector3, UP=new V3(0,1,0), XAX=new V3(1,0,0);
+const TOP=0.85, TABLE={x0:-1.85,x1:2.70,z0:0.30,z1:0.95};
+const PALM_C=[0.004,-0.026,0.060], HEEL_C=[0.000,-0.026,0.022];
+const REACH=BODY.L1+BODY.L2-0.006;
+const STATION={pick:-1.45,pinch:-0.95,flick:-0.50,knead:0.0,rub:0.60,smash:1.15,push:1.75,pull:1.75,hug:2.35};
+const S={act:'pick',intent:0.7,moist:22,stance:'stand',px:STATION.pick,pz:0,pzUser:0,pzBase:0,lean:12,leanMin:0,t:0,arrows:true,shake:0,massHeavy:false};
+const I={down:false,rdrag:false,ndc:new THREE.Vector2(0,-0.35),dy:0,aim:null,keys:{}};
+
+const app=$('app'), canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xE4E5E2); scene.fog=new THREE.Fog(0xE4E5E2,5,16);
+const camera=new THREE.PerspectiveCamera(72,1,0.02,40);
+scene.add(new THREE.HemisphereLight(0xF7F3EC,0x8B847A,0.85));
+const keyL=new THREE.DirectionalLight(0xFFF1DE,2.5); keyL.castShadow=true; keyL.shadow.mapSize.set(2048,2048);
+Object.assign(keyL.shadow.camera,{left:-0.75,right:0.75,top:0.75,bottom:-0.75,near:0.2,far:7}); keyL.shadow.camera.updateProjectionMatrix();
+keyL.shadow.bias=-0.0002; keyL.shadow.normalBias=0.012; scene.add(keyL,keyL.target);
+const fillL=new THREE.DirectionalLight(0xD8E3F0,0.55); scene.add(fillL,fillL.target);
+
+const std=(c,r,m,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r,metalness:m||0},o||{}));
+// 外观色板（v0.2）：象牙白外壳 + 石墨色关节骨架 + 暖灰触垫；橙红只给力和危险
+const MAT={shell:std(0xDCD6CB,0.42),shellHi:std(0xEBE7DF,0.34),frame:std(0x2F353B,0.45,0.45),pad:std(0x786A60,0.9),nail:std(0xF2F3F0,0.22,0.05),
+  clay:std(0x9E6E4C,0.92),clayFlat:std(0x9E6E4C,0.9,0,{flatShading:true}),pellet:std(0x7C5A41,0.9),terra:std(0xB2643F,0.82,0,{flatShading:true}),
+  terraJar:std(0xB2643F,0.78,0,{side:THREE.DoubleSide}),band:std(0x5A3A2A,0.8),
+  stone:std(0x8E8C85,0.88,0,{flatShading:true}),stoneD:std(0x75736C,0.9,0,{flatShading:true}),
+  wood:std(0xBBA27F,0.78),woodD:std(0x8C7254,0.82),floor:std(0xCFCBC3,0.96),
+  ghost:new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false})};
+function mk(geo,mat,parent,px,py,pz,sx,sy,sz){const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;
+  if(px!==undefined)m.position.set(px,py,pz);if(sx!==undefined)m.scale.set(sx,sy,sz);(parent||scene).add(m);return m;}
+const SPH=new THREE.SphereGeometry(1,22,16), BOX=new THREE.BoxGeometry(1,1,1);
+const capCache={};
+function capGeo(r,L){const k=r.toFixed(5)+'_'+L.toFixed(5);if(!capCache[k]){const g=new THREE.CapsuleGeometry(r,Math.max(1e-4,L-2*r),5,14);g.rotateX(Math.PI/2);g.translate(0,0,L/2);capCache[k]=g;}return capCache[k];}
+function hash3(x,y,z){const s=Math.sin(Math.round(x*1e4)*12.9898+Math.round(y*1e4)*78.233+Math.round(z*1e4)*37.719)*43758.5453;return s-Math.floor(s);}
+function rockGeo(r,det,amp,seed){const g=new THREE.IcosahedronGeometry(r,det),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),n=hash3(x+seed,y,z),s=1+amp*(n-0.5)*2;p.setXYZ(i,x*s,y*s,z*s);}
+  g.computeVertexNormals();return g;}
+
+// 地面、工作台
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),MAT.floor);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+mk(BOX,MAT.wood,scene,(TABLE.x0+TABLE.x1)/2,TOP-0.025,(TABLE.z0+TABLE.z1)/2,TABLE.x1-TABLE.x0,0.05,TABLE.z1-TABLE.z0);
+mk(BOX,MAT.woodD,scene,(TABLE.x0+TABLE.x1)/2,TOP-0.062,TABLE.z0+0.02,TABLE.x1-TABLE.x0-0.04,0.025,0.03);
+for(const x of [TABLE.x0+0.05,0.4,TABLE.x1-0.05]) for(const z of [TABLE.z0+0.05,TABLE.z1-0.05]) mk(BOX,MAT.woodD,scene,x,(TOP-0.05)/2,z,0.05,TOP-0.05,0.05);
+
+// =================== 手 ===================
+function palmShape(s,cx,cz){const P=(x,z)=>[cx+(x-cx)*s,cz+(z-cz)*s];const sh=new THREE.Shape();
+  const m=(a,b)=>{const u=P(a,b);sh.moveTo(u[0],u[1]);}, l=(a,b)=>{const u=P(a,b);sh.lineTo(u[0],u[1]);};
+  const q=(a,b,c,d)=>{const u=P(a,b),v=P(c,d);sh.quadraticCurveTo(u[0],u[1],v[0],v[1]);};
+  m(-0.036,0.004);l(-0.040,0.050);q(-0.042,0.075,-0.036,0.086);q(-0.030,0.096,-0.018,0.098);l(0.000,0.102);l(0.022,0.100);
+  q(0.034,0.100,0.040,0.092);q(0.046,0.078,0.042,0.060);q(0.040,0.030,0.030,0.006);q(0.000,-0.006,-0.036,0.004);return sh;}
+const palmGeo=new THREE.ExtrudeGeometry(palmShape(1,0,0.05),{depth:0.024,bevelEnabled:true,bevelThickness:0.004,bevelSize:0.005,bevelSegments:3,curveSegments:10});
+palmGeo.rotateX(Math.PI/2);palmGeo.translate(0,0.012,0);
+const plateGeo=new THREE.ExtrudeGeometry(palmShape(0.84,0.002,0.052),{depth:0.0015,bevelEnabled:true,bevelThickness:0.0015,bevelSize:0.004,bevelSegments:2,curveSegments:10});
+plateGeo.rotateX(Math.PI/2);plateGeo.translate(0,0.0175,0);
+const cuffGeo=new THREE.CylinderGeometry(0.031,0.033,0.022,22);cuffGeo.rotateX(Math.PI/2);
+const bandGeo=new THREE.CylinderGeometry(0.0335,0.0335,0.005,22);bandGeo.rotateX(Math.PI/2);
+
+function buildHand(isLeft){
+  const h={isLeft,sx:isLeft?-1:1,root:new THREE.Group(),mir:new THREE.Group(),dg:{},ang:{},tgt:{},
+    pos:new V3(),tpos:new V3(),q:new THREE.Quaternion(),tq:new THREE.Quaternion(),posTau:0.07,rotTau:0.08,fTau:1,breath:0.4,
+    thumbSol:[18,8,12,12],pole:[0.7,0.6,0.3],reachOK:true};
+  scene.add(h.root);h.root.add(h.mir);h.mir.scale.x=h.sx;const M=h.mir;
+  mk(palmGeo,MAT.frame,M);mk(plateGeo,MAT.shell,M);
+  const th=mk(SPH,MAT.pad,M,0.022,-0.019,0.040,0.022,0.011,0.030);th.rotation.y=-0.45;
+  mk(SPH,MAT.pad,M,-0.026,-0.018,0.046,0.014,0.009,0.034);
+  mk(SPH,MAT.pad,M,0.000,-0.0175,0.086,0.042,0.007,0.013);
+  mk(SPH,MAT.pad,M,0.000,-0.0175,0.020,0.030,0.008,0.016);
+  mk(cuffGeo,MAT.frame,M,0,0,-0.004,1.2,0.76,1);mk(bandGeo,MAT.shellHi,M,0,0,-0.016,1.22,0.78,1);
+  for(const k of DIG){
+    const H=HAND[k],g=[0,1,2].map(()=>new THREE.Group());
+    g[0].position.fromArray(H.b);M.add(g[0]);g[1].position.set(0,0,H.L[0]);g[0].add(g[1]);g[2].position.set(0,0,H.L[1]);g[1].add(g[2]);
+    for(let i=0;i<3;i++){const r=segRadius(k,i),L=H.L[i],wr=(k==='t'&&i===0)?1.1:H.w/H.t;
+      const sh=mk(capGeo(r,L-0.004),MAT.shell,g[i],0,0,0.002);sh.scale.x=wr;
+      mk(SPH,MAT.frame,g[i],0,0,0,r*0.96*wr,r*0.96,r*0.96);
+      if(!(k==='t'&&i===0)) mk(SPH,MAT.pad,g[i],0,-r*0.55,L*(i===2?0.56:0.5),r*wr*0.74,r*0.5,L*(i===2?0.33:0.28));}
+    const r2=segRadius(k,2),wr2=H.w/H.t;
+    mk(SPH,MAT.nail,g[2],0,r2*0.86,H.L[2]*0.6,r2*wr2*0.6,0.0022,H.L[2]*0.3);
+    if(k!=='t') mk(SPH,MAT.shellHi,M,H.b[0],0.0135,H.b[2]-0.007,H.w*0.46,0.0065,0.011);
+    h.dg[k]=g;h.ang[k]=[0,10,10,5];h.tgt[k]=[0,10,10,5];
+  }
+  return h;
+}
+const HR=buildHand(false), HL=buildHand(true);
+
+// 姿势库（度）。四指 [侧摆, 掌指, 近节, 远节]；拇指 [腕掌外展, 腕掌屈, 掌指, 指间]
+const POSE={
+  relax:{t:[18,8,12,12],i:[0,18,22,12],m:[0,22,28,16],r:[0,27,32,18],l:[0,32,36,20]},
+  flat:{t:[-5,-15,5,5],i:[1,3,3,2],m:[0,3,3,2],r:[-1,3,4,2],l:[-3,4,4,2]},
+  open:{t:[48,-8,3,3],i:[6,0,4,3],m:[0,0,4,3],r:[-5,0,4,3],l:[-12,0,4,3]},
+  heel:{t:[5,-12,5,5],i:[2,8,12,8],m:[0,10,14,9],r:[-2,12,16,10],l:[-4,14,18,11]},
+  fold:{t:[20,18,25,25],i:[0,45,60,35],m:[0,48,62,36],r:[0,50,64,38],l:[0,52,66,40]},
+  lift:{t:[-5,-22,-5,-10],i:[2,-25,0,0],m:[0,-25,0,0],r:[-2,-25,0,0],l:[-4,-25,0,0]},
+  tuck:{i:[0,70,90,50],m:[0,72,92,52],r:[0,74,94,54],l:[0,76,96,56]},
+  pinchI:[0,60,45,8], cockI:[0,55,95,55], snapI:[0,2,6,3]
+};
+const SPLAY={i:6,m:0,r:-5,l:-10};
+const graspOpen=k=>k==='t'?[50,-8,0,0]:[SPLAY[k],0,10,5];
+const graspClosed=k=>k==='t'?[0,45,55,55]:[SPLAY[k],90,100,70];
+
+// =================== 手的放置与求解 ===================
+function basisQ(d,u){d=d.clone().normalize();u=u.clone().addScaledVector(d,-u.dot(d));if(u.lengthSq()<1e-8)u.set(0,0,-1);u.normalize();
+  const x=new V3().crossVectors(u,d);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,u,d));}
+function lDir(h,v,q){return new V3(v[0]*h.sx,v[1],v[2]).applyQuaternion(q||h.tq);}
+function handPt(h,lp,pos,q){return lDir(h,lp,q).add(pos||h.tpos);}
+function placeHand(h,lp,world,q){h.tq.copy(q);h.tpos.copy(world).sub(lDir(h,lp,q));}
+function toLocal(h,p){const v=p.clone().sub(h.tpos).applyQuaternion(h.tq.clone().invert());return [v.x*h.sx,v.y,v.z];}
+function toLocalDir(h,d){const v=d.clone().applyQuaternion(h.tq.clone().invert());return [v.x*h.sx,v.y,v.z];}
+function tablePlane(h,y){const n=toLocalDir(h,UP);return {n,d:dot(n,toLocal(h,new V3(h.tpos.x,y===undefined?TOP:y,h.tpos.z)))};}
+function setPose(h,p){for(const k of DIG)if(p[k])h.tgt[k]=p[k].slice();}
+function blendPose(a,b,t){const o={};for(const k of DIG)o[k]=lerpA(a[k],b[k],t);return o;}
+// 手指搭在表面上：从抬起姿势往目标姿势插值，碰到桌面（或物体）就停
+function settle(h,pose,col,y){const pl=tablePlane(h,y);for(const k of DIG){h.tgt[k]=curlToContact(k,POSE.lift[k],pose[k],col||null,pl).a;}}
+// 抓握：每根手指各自卷曲到碰到物体为止（也不穿桌面）
+function wrap(h,a,b,r,withTable,openF,closedF){const col={a:toLocal(h,a),b:toLocal(h,b),r},pl=withTable?tablePlane(h):null,out={};
+  for(const k of DIG){const res=curlToContact(k,(openF||graspOpen)(k),(closedF||graspClosed)(k),col,pl);h.tgt[k]=res.a;out[k]=res.touch;}return out;}
+
+// 桌面保护：任何手指目标姿势如果穿进桌面，就沿着往'抬起'姿势的方向退回到刚好不穿
+function guardTable(h){if(h.tpos.y>TOP+0.32)return;const pl=tablePlane(h);for(const k of DIG){const a=h.tgt[k];if(!digitHits(k,digitFK(k,a),null,0.0015,pl))continue;
+  let ok=POSE.lift[k];for(let c=0.1;c<=1.001;c+=0.1){const b=lerpA(a,POSE.lift[k],c);if(!digitHits(k,digitFK(k,b),null,0.0015,pl)){ok=b;break;}}h.tgt[k]=ok.slice();}}
+const TAU_J=[0.055,0.06,0.075,0.09], TAU_D={t:1.0,i:0.95,m:1.0,r:1.07,l:1.14};
+function updateHand(h,dt){
+  h.pos.lerp(h.tpos,1-Math.exp(-dt/h.posTau));h.q.slerp(h.tq,1-Math.exp(-dt/h.rotTau));
+  for(const k of DIG){const a=h.ang[k],t=h.tgt[k];for(let j=0;j<4;j++){const tau=TAU_J[j]*TAU_D[k]*h.fTau;a[j]+=(t[j]-a[j])*(1-Math.exp(-dt/tau));}}
+}
+function applyHand(h,wrist){
+  h.root.position.copy(wrist);h.root.quaternion.copy(h.q);
+  for(const k of DIG){const g=h.dg[k],a=h.ang[k].slice();
+    if(h.breath>0){const b=h.breath*Math.sin(S.t*1.4+k.charCodeAt(0))*0.9;a[1]+=b;a[2]+=b*0.8;a[3]+=b*0.6;}
+    const q0=segQuat0(k,a);g[0].quaternion.set(q0[0],q0[1],q0[2],q0[3]);
+    g[1].quaternion.setFromAxisAngle(XAX,a[2]*D2R);g[2].quaternion.setFromAxisAngle(XAX,a[3]*D2R);}
+}
+function digitWorld(h,k){h.root.updateMatrixWorld(true);const g=h.dg[k];return g[2].localToWorld(new V3(0,0,HAND[k].L[2]));}
+
+// =================== 身体 ===================
+const body={hip:new THREE.Group(),torso:new THREE.Group(),head:[]};scene.add(body.hip);body.hip.add(body.torso);
+{const T=body.torso;
+  mk(new THREE.CapsuleGeometry(0.5,0.6,6,20),MAT.shell,T,0,0.31,0,0.42,0.36,0.25);
+  mk(new THREE.CapsuleGeometry(0.5,0.4,4,16),MAT.frame,T,0,0.02,0,0.36,0.14,0.22);
+  mk(BOX,MAT.frame,T,0,0.40,0.118,0.22,0.16,0.02);
+  mk(new THREE.CylinderGeometry(0.05,0.06,0.10,16),MAT.frame,T,0,0.64,0.01);
+  body.head.push(mk(new THREE.CapsuleGeometry(0.5,0.4,6,18),MAT.shell,T,0,0.80,0.02,0.19,0.18,0.22));
+  body.head.push(mk(BOX,MAT.frame,T,0,0.82,0.118,0.15,0.035,0.02));}
+const limbGeo={ua:new THREE.CylinderGeometry(0.046,0.056,1,18),fa:new THREE.CylinderGeometry(0.034,0.046,1,18),
+  th:new THREE.CylinderGeometry(0.058,0.072,1,16),sh:new THREE.CylinderGeometry(0.044,0.056,1,16)};
+for(const g of Object.values(limbGeo))g.rotateX(Math.PI/2);
+const footGeo=new THREE.CapsuleGeometry(0.5,1,4,12);footGeo.rotateX(Math.PI/2);
+const ARM={};
+for(const s of ['R','L'])ARM[s]={ua:mk(limbGeo.ua,MAT.shell),fa:mk(limbGeo.fa,MAT.shell),js:mk(SPH,MAT.frame,scene,0,0,0,0.062,0.062,0.062),je:mk(SPH,MAT.frame,scene,0,0,0,0.047,0.047,0.047)};
+const LEGM=[];for(let i=0;i<2;i++)LEGM.push({th:mk(limbGeo.th,MAT.shell),sh:mk(limbGeo.sh,MAT.shell),kn:mk(SPH,MAT.frame,scene,0,0,0,0.06,0.06,0.06),ft:mk(footGeo,MAT.frame)});
+const _t=new V3();
+function limb(m,A,B,up){m.position.copy(A).add(B).multiplyScalar(0.5);const L=Math.max(A.distanceTo(B),1e-4);m.scale.z=L;
+  if(up)m.up.copy(up);_t.copy(B);if(Math.abs(B.x-A.x)<1e-5&&Math.abs(B.z-A.z)<1e-5)_t.x+=1e-4;m.lookAt(_t);}
+function hipPos(){return new V3(S.px,STANCES[S.stance].hipY,S.pz);}
+function shoulderAt(side,lean){const h=hipPos(),th=lean*D2R;return new V3(h.x+(side==='R'?-0.26:0.26),h.y+0.56*Math.cos(th),h.z+0.56*Math.sin(th));}
+function reachLean(){for(let L=0;L<=62;L+=2.5){if(shoulderAt('R',L).distanceTo(HR.tpos)<=REACH&&shoulderAt('L',L).distanceTo(HL.tpos)<=REACH)return L;}return 62;}
+function ik3(Sh,T,a,b,pole){const d=T.clone().sub(Sh);let r=d.length(),ok=true;const rmax=a+b-1e-4,rmin=Math.abs(a-b)+1e-3;
+  if(r>rmax){r=rmax;ok=false;}if(r<rmin){r=rmin;ok=false;}const u=d.normalize(),W=Sh.clone().addScaledVector(u,r);
+  const ang=Math.acos(clamp((a*a+r*r-b*b)/(2*a*r),-1,1));const p=pole.clone().addScaledVector(u,-pole.dot(u));if(p.lengthSq()<1e-8)p.set(0,-1,0);p.normalize();
+  return {E:Sh.clone().addScaledVector(u,a*Math.cos(ang)).addScaledVector(p,a*Math.sin(ang)),W,ok};}
+function updateBody(){
+  const hp=hipPos();body.hip.position.copy(hp);body.torso.rotation.x=S.lean*D2R;body.hip.updateMatrixWorld(true);
+  const LG=S.stance==='stand'?[[[0,1.06],[0.01,0.56],[0,0.08]],[[0,1.06],[0.01,0.56],[0,0.08]]]:[[[0,0.96],[0.30,0.53],[0.33,0.08]],[[0,0.96],[-0.22,0.50],[-0.40,0.09]]];
+  LG.forEach((L,i)=>{const side=i===0?-0.12:0.12,P=a=>new V3(S.px+side,a[1],S.pz+a[0]);const m=LEGM[i];
+    limb(m.th,P(L[0]),P(L[1]));limb(m.sh,P(L[1]),P(L[2]));m.kn.position.copy(P(L[1]));
+    const f=P(L[2]);m.ft.position.set(f.x,0.04,f.z+0.07);m.ft.scale.set(0.11,0.07,0.16);m.ft.rotation.set(0,0,0);});
+}
+function updateArm(side,h){
+  const sh=body.torso.localToWorld(new V3(side==='R'?-0.26:0.26,0.56,0));const out=new V3(side==='R'?-1:1,0,0);
+  const pole=out.multiplyScalar(h.pole[0]).add(new V3(0,-h.pole[1],-h.pole[2]));
+  const res=ik3(sh,h.pos,BODY.L1,BODY.L2,pole);h.reachOK=res.ok;const A=ARM[side];
+  limb(A.ua,sh,res.E,out.clone().normalize());limb(A.fa,res.E,res.W,UP.clone().applyQuaternion(h.q));
+  A.js.position.copy(sh);A.je.position.copy(res.E);h.shoulder=sh;return res.W;
+}
+function capacity(c,dir,grip){const cfg={stance:S.stance,grip,lean:S.lean,hands:2};const P=solvePose(cfg,{x:c.z-S.pz,y:c.y});
+  const R=sRange(buildConstraints(cfg,P,dir).cons);return {F:R.feasible?2*R.smax:0,bott:R.bott,ok:P.ok};}
+
+// =================== 力箭头 ===================
+const ARW=[0,1,2,3].map(()=>{const a=new THREE.ArrowHelper(new V3(0,-1,0),new V3(),0.1,0xD9481C,0.024,0.016);a.visible=false;scene.add(a);return a;});
+let arwN=0;
+function arrow(o,dir,F){if(!S.arrows||F<1||arwN>=ARW.length)return;const a=ARW[arwN++],d=dir.clone().normalize(),L=Math.min(0.28,F/1000*0.18+0.025);
+  a.position.copy(o).addScaledVector(d,-L);a.setDirection(d);a.setLength(L,0.024,0.016);a.visible=true;}
+
+// =================== 通用 ===================
+function aimPt(cx,dx,z0,z1,y){const a=I.aim;if(!a)return null;return new V3(clamp(a.x,cx-dx,cx+dx),y===undefined?TOP:y,clamp(a.z,z0,z1));}
+function restFlat(h,x,z){const inw=h.isLeft?-1:1;const q=basisQ(new V3(0.18*inw,-0.05,1),UP);placeHand(h,PALM_C,new V3(x,TOP+0.0006,z),q);
+  settle(h,blendPose(POSE.flat,POSE.relax,0.45));h.pole=[0.7,0.6,0.3];h.breath=0.35;h.posTau=0.08;h.rotTau=0.09;h.fTau=1;}
+const f0=x=>Math.round(x).toLocaleString('en-US'), f1=x=>(Math.round(x*10)/10).toFixed(1), mm=x=>(x*1000).toFixed(1);
+const gauss=()=>{let u=0,v=0;while(u===0)u=Math.random();while(v===0)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+
+// =================== 1 拿起 / 放下 ===================
+const GRAB=[];
+function addGrab(name,mesh,r,hh,m,mu,x,z){mesh.position.set(x,TOP+hh,z);GRAB.push({name,mesh,r,hh,m,mu,home:new V3(x,TOP+hh,z),held:false,vy:0});}
+addGrab('河卵石 0.55 kg',mk(rockGeo(0.040,2,0.10,1),MAT.stone,scene,0,0,0,1.1,0.8,0.95),0.038,0.032,0.55,0.6,-1.58,0.50);
+addGrab('木块 0.11 kg',mk(new THREE.BoxGeometry(0.055,0.055,0.055),MAT.wood),0.032,0.0275,0.11,0.5,-1.43,0.62);
+addGrab('大石块 6 kg',mk(rockGeo(0.075,2,0.09,7),MAT.stoneD,scene,0,0,0,1.05,0.75,0.95),0.066,0.056,6.0,0.6,-1.28,0.47);
+const gripCap=r=>450*clamp(1-Math.pow((r-0.035)/0.06,2),0.15,1);
+const pick={phase:'hover',t:0,obj:null,cand:null,at:null,slip:false,focus:new V3(STATION.pick,TOP+0.05,0.55),
+  Q:basisQ(new V3(0,-0.55,0.83),UP),
+  enter(){this.phase='hover';this.obj=null;S.pzBase=0;},
+  exit(){if(this.obj&&this.obj.held){scene.attach(this.obj.mesh);this.obj.held=false;}this.obj=null;},
+  update(dt){
+    const R=HR,Q=this.Q,u=UP.clone().applyQuaternion(Q);this.t+=dt;
+    restFlat(HL,STATION.pick+0.24,0.42);R.pole=[0.7,0.6,0.3];R.posTau=0.08;R.rotTau=0.09;R.fTau=1;
+    const A=aimPt(STATION.pick,0.30,0.38,0.86)||new V3(STATION.pick-0.05,TOP,0.55);
+    const o=this.obj;
+    if(this.phase==='hover'){
+      let best=null,bd=0.09;for(const g of GRAB){if(g.held)continue;const d=Math.hypot(g.mesh.position.x-A.x,g.mesh.position.z-A.z);if(d<bd){bd=d;best=g;}}
+      this.cand=best;R.breath=0.5;
+      if(best){placeHand(R,PALM_C,best.mesh.position.clone().addScaledVector(u,best.r+0.052),Q);setPose(R,blendPose(POSE.relax,POSE.open,clamp((best.r-0.02)/0.03,0.3,1)));}
+      else{placeHand(R,PALM_C,new V3(A.x,TOP+0.10,A.z),Q);setPose(R,POSE.relax);}
+      if(!I.down)this.needUp=false;
+      if(I.down&&best&&!this.needUp){this.obj=best;this.phase='reach';this.t=0;this.slip=false;}
+      if(this.slip&&this.phase==='hover')this.why_slip=true;
+    }else if(this.phase==='reach'){
+      placeHand(R,PALM_C,o.mesh.position.clone().addScaledVector(u,o.r+0.002),Q);setPose(R,POSE.open);R.breath=0;
+      if(this.t>0.30){this.phase='grasp';this.t=0;}
+      if(!I.down&&this.t>0.1){this.phase='release';this.t=0;}
+    }else if(this.phase==='grasp'){
+      const c=o.mesh.position;placeHand(R,PALM_C,c.clone().addScaledVector(u,o.r+0.002),Q);this.touch=wrap(R,c,c,o.r,true);
+      if(this.t>0.24){R.root.attach(o.mesh);o.held=true;this.phase='carry';this.t=0;}
+    }else if(this.phase==='carry'){
+      const oc=new V3(A.x,TOP+0.12+o.hh,A.z);placeHand(R,PALM_C,oc.addScaledVector(u,o.r+0.002),Q);
+      this.need=o.m*G/(2*o.mu);this.have=S.intent*gripCap(o.r);
+      if(this.have<this.need&&this.t>0.15){scene.attach(o.mesh);o.held=false;o.vy=0;this.slip=true;this.needUp=true;this.phase='release';this.t=0;}
+      else if(!I.down){this.phase='place';this.t=0;this.at=A.clone();}
+    }else if(this.phase==='place'){
+      const oc=new V3(this.at.x,TOP+o.hh,this.at.z);placeHand(R,PALM_C,oc.addScaledVector(u,o.r+0.002),Q);
+      if(this.t>0.34){scene.attach(o.mesh);o.held=false;o.mesh.position.y=Math.max(o.mesh.position.y,TOP+o.hh);o.vy=0;this.phase='release';this.t=0;}
+    }else if(this.phase==='release'){
+      setPose(R,POSE.open);placeHand(R,PALM_C,R.tpos.clone().add(lDir(R,PALM_C,Q)).add(new V3(0,dt*0.25,0)),Q);
+      if(this.t>0.32){this.phase='hover';this.obj=null;}
+    }
+    for(const g of GRAB){if(g.held)continue;const p=g.mesh.position,fl=TOP+g.hh;if(p.y>fl+1e-4){g.vy-=G*dt;p.y+=g.vy*dt;if(p.y<=fl){p.y=fl;g.vy=0;}}}
+    if(this.phase==='carry'){arrow(handPt(R,[0.06,-0.05,0.10]),new V3(-1,0,0).applyQuaternion(Q),this.have/2);}
+  },
+  why(){const o=this.obj||this.cand;
+    if(this.slip&&(this.phase==='hover'||this.phase==='release'))return `<b>没拿住，石头滑掉了。</b>要靠摩擦托住它，握力至少 <code>m·g ÷ (2μ) = ${f0(this.need)} N</code>，当前只有 ${f0(this.have)} N。按 R 加大用力。`;
+    if(!o)return '把鼠标移到桌上的物体上，手会先张开到合适大小。';
+    if(this.phase==='hover')return `手已张开到能罩住「${o.name}」的大小。<b>按住左键</b>：手落下、五指各自卷曲到碰到物体为止；拖动鼠标搬运；<b>松开</b>：放下。`;
+    if(this.phase==='carry')return `每根手指单独卷曲，碰到石面就停，所以握大石块时手指张得开、握木块时收得紧。握力需要 ≥ <code>m·g ÷ (2μ) = ${f1(o.m)}×9.81 ÷ (2×${o.mu}) = ${f0(this.need)} N</code>，当前 ${f0(this.have)} N。物体越大，手张得越开，握力上限越低：现在上限 ${f0(gripCap(o.r))} N。`;
+    return '';},
+  stats(){const o=this.obj||this.cand;return [['阶段',{hover:'瞄准',reach:'落手',grasp:'合拢',carry:'搬运',place:'放下',release:'松开'}[this.phase]],['物体',o?o.name:'—'],['需要握力',o?f0(o.m*G/(2*o.mu))+' N':'—'],['可用握力',o?f0(S.intent*gripCap(o.r))+' N':'—']];}
+};
+
+// =================== 2 手指捏 ===================
+const PB={r0:0.0125,c:new V3(STATION.pinch-0.05,TOP+0.0125,0.50)};
+PB.mesh=mk(SPH,MAT.clay);PB.axis=new V3(1,0,0);
+const pinch={thick:0.025,d:0,c:0,F:0,A:0,p:0,axisSet:false,focus:new V3(STATION.pinch,TOP+0.04,0.52),Q:basisQ(new V3(0,-0.55,0.83),UP),
+  enter(){S.pzBase=0;},exit(){},
+  reset(){this.thick=2*PB.r0;this.axisSet=false;},
+  update(dt){
+    const R=HR,Q=this.Q;restFlat(HL,STATION.pinch+0.24,0.42);R.pole=[0.7,0.6,0.3];R.posTau=0.07;R.rotTau=0.08;R.fTau=1;
+    if(I.down){this.d=Math.min(1,this.d+dt/0.22);if(this.d>=1)this.c=Math.min(1,this.c+dt/0.18);}
+    else{this.c=Math.max(0,this.c-dt/0.14);if(this.c<=0)this.d=Math.max(0,this.d-dt/0.2);}
+    const sx=this.thick/(2*PB.r0),sl=1/Math.sqrt(sx);
+    const ay=this.axisSet?PB.axis.y:0;const half=PB.r0*Math.sqrt(sx*sx*ay*ay+sl*sl*(1-ay*ay));
+    PB.c.y=TOP+half;
+    const pinchI=POSE.pinchI;R.tgt.i=pinchI.slice();for(const k of ['m','r','l'])R.tgt[k]=POSE.tuck[k].slice();
+    const fk=digitFK('i',pinchI),pI=padPoint('i',fk),nI=padNormal(fk);
+    const gap=this.thick+0.024*(1-this.c);
+    const sol=thumbIK(add(pI,scl(nI,gap)),R.thumbSol,POSE.relax.t);R.thumbSol=sol.a;R.tgt.t=sol.a;
+    const pT=padPoint('t',digitFK('t',sol.a)),mid=scl(add(pI,pT),0.5);
+    placeHand(R,mid,PB.c.clone().add(new V3(0,0.04*(1-this.d),0)),Q);
+    const ax=lDir(R,sub(pT,pI),Q).normalize();
+    if(this.c>=1&&I.down){
+      if(!this.axisSet){PB.axis.copy(ax);this.axisSet=true;}
+      this.F=S.intent*80;const a=Math.min(0.007,PB.r0*sl*Math.sqrt(Math.max(0.05,1-sx*sx)));this.A=Math.PI*a*a;this.p=this.F/this.A;
+      const sig=sigmaY(S.moist);if(this.p>sig)this.thick=Math.max(0.002,this.thick-Math.min(0.015,0.02*(this.p/sig-1))*dt);
+      R.breath=0;arrow(handPt(R,pI),ax,this.F);arrow(handPt(R,pT),ax.clone().negate(),this.F);
+    }else{this.F=0;this.p=0;R.breath=0.3;}
+    PB.mesh.position.copy(PB.c);PB.mesh.quaternion.setFromUnitVectors(XAX,PB.axis);PB.mesh.scale.set(PB.r0*sx,PB.r0*sl,PB.r0*sl);
+    this.err=sol.err;
+  },
+  why(){const sig=sigmaY(S.moist);
+    if(this.F<=0)return `<b>按住左键</b>：食指和拇指对捏这颗泥球（直径 25 mm）。拇指的每个关节都是实时解出来的，让拇指指腹正好顶到食指指腹。`;
+    return `<code>压强 = ${f0(this.F)} N ÷ ${(this.A*1e4).toFixed(2)} cm² = ${f0(this.p/1000)} kPa</code>，泥的屈服强度 ${f0(sig/1000)} kPa（含水率 ${S.moist}%）。`+
+      (this.p>sig?'压强更大，泥球被捏扁；越扁接触面越大，压强随之下降。':'<b>压强不够了</b>，泥球停在这个厚度：接触面已经撑满指腹（约 1.5 cm²）。')+` 按 F 减小用力，会停在更厚的地方。`;},
+  stats(){return [['泥球厚度',mm(this.thick)+' mm'],['捏力',f0(this.F)+' N'],['接触面',(this.A*1e4).toFixed(2)+' cm²'],['拇指 IK 误差',mm(this.err||0)+' mm']];}
+};
+
+// =================== 3 弹 ===================
+const PL={r:0.006,m:0.004,P0:new V3(STATION.flick-0.05,TOP+0.006,0.42)};
+PL.mesh=mk(new THREE.SphereGeometry(PL.r,16,12),MAT.pellet);PL.mesh.position.copy(PL.P0);PL.v=new V3();PL.state='rest';PL.restT=0;
+const flick={phase:'aim',T:0,t:0,dir:new V3(0,0,1),vtip:0,E:0,vp:0,dist:0,focus:new V3(STATION.flick,TOP+0.04,0.55),
+  enter(){S.pzBase=0;this.phase='aim';},exit(){HR.fTau=1;},
+  reset(){PL.mesh.position.copy(PL.P0);PL.v.set(0,0,0);PL.state='rest';this.phase='aim';},
+  update(dt){
+    const R=HR;this.t+=dt;restFlat(HL,STATION.flick+0.24,0.40);R.pole=[0.7,0.6,0.3];
+    if(this.phase==='aim'||this.phase==='tension'){
+      if(I.aim){const d=new V3(I.aim.x-PL.P0.x,0,I.aim.z-PL.P0.z);if(d.length()>0.03){let a=Math.atan2(d.x,d.z);a=clamp(a,-0.6,0.6);this.dir.set(Math.sin(a),0,Math.cos(a));}}
+      const Q=basisQ(new V3(this.dir.x,-0.25,this.dir.z),UP);this.Qs=Q;
+      const T=this.phase==='tension'?this.T:0,tr=T*1.6*Math.sin(S.t*55);
+      const ci=[0,POSE.cockI[1]+4*T+tr,POSE.cockI[2]+3*T,POSE.cockI[3]];R.tgt.i=ci;for(const k of ['m','r','l'])R.tgt[k]=POSE.tuck[k].slice();
+      const fk=digitFK('i',ci),nail=nailPoint('i',fk),nn=nailNormal(fk);
+      const sol=thumbIK(add(nail,scl(nn,0.002)),R.thumbSol,[10,25,25,25]);R.thumbSol=sol.a;R.tgt.t=sol.a;
+      placeHand(R,nail,PL.P0.clone().addScaledVector(this.dir,-(PL.r+0.004)),Q);R.posTau=0.07;R.rotTau=0.08;R.fTau=1;R.breath=0;
+      if(this.phase==='aim'&&I.down&&PL.state==='rest'){this.phase='tension';this.T=0;}
+      if(this.phase==='tension'){this.T=Math.min(1,this.T+dt/0.7);if(!I.down){this.phase='snap';this.t=0;this.launched=false;}}
+    }else if(this.phase==='snap'){
+      R.fTau=0.12;R.tgt.i=curlToContact('i',POSE.cockI,POSE.snapI,null,tablePlane(R)).a;R.tgt.t=[18,8,12,12];
+      if(!this.launched&&this.t>0.028){this.launched=true;
+        this.vtip=1.2+3.3*this.T*Math.sqrt(S.intent);const mf=0.008,e=0.5;this.vp=(1+e)*mf/(mf+PL.m)*this.vtip;this.E=0.5*mf*this.vtip*this.vtip;
+        this.dist=this.vp*this.vp/(2*0.4*G);PL.v.copy(this.dir).multiplyScalar(this.vp);PL.state='slide';}
+      if(this.t>0.45){this.phase='wait';this.t=0;R.fTau=1;}
+    }else if(this.phase==='wait'){
+      setPose(R,POSE.relax);R.breath=0.4;
+      if((PL.state==='rest'&&this.t>0.9)||this.t>4){this.reset();}
+    }
+    // 弹丸：桌上滑动摩擦 μ=0.4；出桌面就掉到地上
+    const p=PL.mesh.position;
+    if(PL.state==='slide'){const sp=Math.hypot(PL.v.x,PL.v.z),dv=0.4*G*dt;
+      if(sp<=dv){PL.v.set(0,0,0);PL.state='rest';}else{PL.v.multiplyScalar((sp-dv)/sp);}
+      p.addScaledVector(PL.v,dt);PL.mesh.rotation.x+=Math.hypot(PL.v.x,PL.v.z)*dt/PL.r;
+      if(p.z>TABLE.z1||p.x<TABLE.x0||p.x>TABLE.x1)PL.state='fall';}
+    else if(PL.state==='fall'){PL.v.y-=G*dt;p.addScaledVector(PL.v,dt);if(p.y<=PL.r){p.y=PL.r;PL.v.y=0;PL.v.multiplyScalar(0.5);PL.state='slide';}}
+  },
+  why(){if(this.phase==='aim')return '食指弯曲，指甲被拇指指腹扣住。用鼠标指方向，<b>按住左键</b>蓄力，<b>松开</b>弹出。';
+    if(this.phase==='tension')return `伸指肌在拉、拇指在挡，弹性能量越攒越多：蓄力 ${Math.round(this.T*100)}%。松开以后食指在约 30 ms 内伸直。`;
+    return `指尖速度 ${f1(this.vtip)} m/s（指尖等效质量 8 g，储能 <code>½mv² = ${(this.E*1000).toFixed(0)} mJ</code>）。碰撞恢复系数 0.5，泥丸 4 g：<code>v = (1+e)·m指/(m指+m丸)·v指 = ${f1(this.vp)} m/s</code>。桌面摩擦 μ=0.4，能滑 <code>v²/(2μg) = ${f1(this.dist*100)} cm</code>。`;},
+  stats(){return [['阶段',{aim:'扣指',tension:'蓄力',snap:'弹出',wait:'观察'}[this.phase]],['蓄力',Math.round(this.T*100)+'%'],['泥丸速度',f1(this.vp)+' m/s'],['预计滑行',f1(this.dist*100)+' cm']];}
+};
+
+// =================== 4 揉 ===================
+const KN={NX:56,CD:0.005,cx:STATION.knead,cz:0.54};KN.X0=KN.cx-0.14;KN.Z0=KN.cz-0.14;
+KN.h=new Float32Array(56*56);KN.lock=new Uint8Array(56*56);KN.dirty=true;
+KN.geo=new THREE.PlaneGeometry(0.28,0.28,56,56);KN.geo.rotateX(-Math.PI/2);
+{const n=KN.geo.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++){const v=0.92+0.12*hash3(i*0.37,i*0.11,1);c[i*3]=v;c[i*3+1]=v;c[i*3+2]=v;}
+ KN.geo.setAttribute('color',new THREE.BufferAttribute(c,3));}
+KN.mesh=mk(KN.geo,std(0x9E6E4C,0.9,0,{vertexColors:true}),scene,KN.cx,0,KN.cz);
+function knReset(){for(let j=0;j<56;j++)for(let i=0;i<56;i++){const x=KN.X0+(i+0.5)*0.005,z=KN.Z0+(j+0.5)*0.005,dx=(x-KN.cx)/0.085,dz=(z-KN.cz)/0.07,e=dx*dx+dz*dz;KN.h[j*56+i]=e<1?0.068*Math.sqrt(1-e):0;}KN.dirty=true;}
+function knMesh(){const p=KN.geo.attributes.position;
+  for(let iy=0;iy<=56;iy++)for(let ix=0;ix<=56;ix++){let s=0,n=0,any=false;
+    for(let j=iy-1;j<=iy;j++)for(let i=ix-1;i<=ix;i++){if(i<0||j<0||i>=56||j>=56){n++;continue;}const v=KN.h[j*56+i];s+=v;n++;if(v>0.0004)any=true;}
+    p.setY(iy*57+ix,any?TOP+s/n:TOP-0.003);}
+  p.needsUpdate=true;KN.geo.computeVertexNormals();KN.dirty=false;}
+function knPatch(x,z,w){const i0=Math.max(0,Math.floor((x-w/2-KN.X0)/0.005)),i1=Math.min(55,Math.floor((x+w/2-KN.X0)/0.005)),
+  j0=Math.max(0,Math.floor((z-w/2-KN.Z0)/0.005)),j1=Math.min(55,Math.floor((z+w/2-KN.Z0)/0.005));return(i0>i1||j0>j1)?null:[i0,i1,j0,j1];}
+function knSurf(x,z,w){const p=knPatch(x,z,w);let m=0;if(p)for(let j=p[2];j<=p[3];j++)for(let i=p[0];i<=p[1];i++)m=Math.max(m,KN.h[j*56+i]);return TOP+m;}
+function knPress(x,z,w,Area,Fh,dt){const sig=sigmaY(S.moist),p=knPatch(x,z,w);if(!p)return {pr:0,on:false,sig};
+  let maxh=0,cnt=0,tot=0;for(let j=p[2];j<=p[3];j++)for(let i=p[0];i<=p[1];i++){maxh=Math.max(maxh,KN.h[j*56+i]);KN.lock[j*56+i]=1;}
+  if(maxh<0.0008)return {pr:Fh/Area,on:false,sig};
+  for(let j=p[2];j<=p[3];j++)for(let i=p[0];i<=p[1];i++){tot++;if(KN.h[j*56+i]>=maxh-0.002)cnt++;}
+  const pr=Fh/(Area*cnt/tot);
+  if(pr>sig){const dh=Math.min(0.12,0.05*(pr/sig-1))*dt,nh=Math.max(0,maxh-dh);let Vr=0;
+    for(let j=p[2];j<=p[3];j++)for(let i=p[0];i<=p[1];i++){const k=j*56+i;if(KN.h[k]>nh){Vr+=KN.h[k]-nh;KN.h[k]=nh;}}
+    const cells=[];let ws=0;for(let j=p[2]-2;j<=p[3]+3;j++)for(let i=p[0]-2;i<=p[1]+2;i++){if(i<0||j<0||i>55||j>55)continue;if(i>=p[0]&&i<=p[1]&&j>=p[2]&&j<=p[3])continue;
+      const wg=j>p[3]?2.2:(j<p[2]?0.4:1);cells.push(j*56+i,wg);ws+=wg;}
+    for(let c=0;c<cells.length;c+=2)KN.h[cells[c]]+=Vr*cells[c+1]/ws;knead.W+=Fh*(maxh-nh);KN.dirty=true;}
+  return {pr,on:true,sig};}
+function knFold(cx,z){let V=0;const take=[],put=[];
+  for(let j=0;j<56;j++)for(let i=0;i<56;i++){const x=KN.X0+(i+0.5)*0.005,zz=KN.Z0+(j+0.5)*0.005;if(Math.abs(x-cx)>0.10)continue;
+    if(zz>z+0.01&&zz<z+0.07){const k=j*56+i,d=KN.h[k]*0.35;KN.h[k]-=d;V+=d;}else if(zz>z-0.09&&zz<z-0.03&&Math.abs(x-cx)<0.08)put.push(j*56+i);}
+  if(put.length)for(const k of put)KN.h[k]+=V/put.length;KN.dirty=true;}
+function knRelax(){const lim=Math.max(0.6,Math.min(40,sigmaY(S.moist)/3000))*0.005,H=KN.h,L=KN.lock;
+  const pair=(a,b)=>{if(L[a]||L[b])return;const d=H[a]-H[b];if(d>lim){const m=(d-lim)*0.25;H[a]-=m;H[b]+=m;KN.dirty=true;}else if(-d>lim){const m=(-d-lim)*0.25;H[a]+=m;H[b]-=m;KN.dirty=true;}};
+  for(let j=0;j<56;j++)for(let i=0;i<56;i++){const k=j*56+i;if(i<55)pair(k,k+1);if(j<55)pair(k,k+56);}}
+knReset();
+const knead={k:0,fold:0,folds:0,W:0,F:0,Fcap:0,res:null,bott:null,focus:new V3(STATION.knead,TOP+0.05,0.54),Q:basisQ(new V3(0,0.30,1),UP),
+  enter(){S.pzBase=0;},exit(){},reset(){knReset();this.W=0;this.folds=0;},
+  update(dt){
+    KN.lock.fill(0);const A=aimPt(KN.cx,0.06,KN.cz-0.06,KN.cz+0.02)||new V3(KN.cx,TOP,KN.cz-0.03);
+    const pressing=I.down&&this.fold<=0;
+    if(pressing)this.k=Math.min(1,this.k+dt/0.6);
+    else if(this.k>0.25&&this.fold<=0){knFold(A.x,A.z+0.06*this.k);this.fold=1;this.folds++;this.k=0;}
+    else this.k=Math.max(0,this.k-dt/0.3);
+    if(this.fold>0)this.fold=Math.max(0,this.fold-dt/0.45);
+    const fz=A.z+0.06*this.k-(this.fold>0?0.05*Math.sin(Math.PI*this.fold):0);
+    S.leanMin=pressing?42:0;this.F=0;const cs=[];
+    for(const [h,side] of [[HR,-1],[HL,1]]){const x=A.x+side*0.052,surf=knSurf(x,fz,0.045);
+      const lift=pressing?0:(this.fold>0?0.035*Math.sin(Math.PI*this.fold)+0.012:0.03);
+      placeHand(h,HEEL_C,new V3(x,surf+lift,fz),this.Q);
+      if(this.fold>0)setPose(h,POSE.fold);else settle(h,POSE.heel,null,surf);
+      h.breath=pressing?0:0.3;h.pole=[0.6,0.6,0.3];h.posTau=0.06;h.rotTau=0.08;h.fTau=1;cs.push(new V3(x,surf,fz));}
+    if(pressing){const cap=capacity(cs[0],{x:0.35,y:-0.94},'heel');this.Fcap=cap.F;this.bott=cap.bott;this.F=S.intent*cap.F;
+      for(const c of cs){this.res=knPress(c.x,c.z,0.045,GRIPS.heel.A,this.F/2,dt);arrow(c.clone().add(new V3(0,0.004,0)),new V3(0,-0.94,0.35),this.F/2);}}
+    knRelax();if(KN.dirty)knMesh();
+  },
+  why(){if(!this.res||this.F<=0)return `两只手掌根落在泥上。<b>按住左键</b>：身体前倾把体重压上去，掌根向前推；<b>松开</b>：手指勾住泥往回折。来回做，就是揉泥排气。`;
+    const r=this.res;return `上限 ${f0(this.Fcap)} N，卡在<b>${BOTT[this.bott]||'—'}</b>（全身模型，身体前倾 ${Math.round(S.lean)}°）。每只掌根 <code>${f0(this.F/2)} N ÷ 35 cm² = ${f0(r.pr/1000)} kPa</code>，屈服强度 ${f0(r.sig/1000)} kPa：`+(r.pr>r.sig?'泥被往前推开。':'压不动，按 T 加水或按 C 换弓步。');},
+  stats(){return [['合力 / 上限',f0(this.F)+' / '+f0(this.Fcap)+' N'],['折叠次数',this.folds+''],['累计揉压功',f0(this.W)+' J'],['残留气泡（示意）',Math.round(100*Math.exp(-this.W/400)*Math.pow(0.93,this.folds))+'%']];}
+};
+
+// =================== 5 搓 ===================
+const CO={r0:0.016,L0:0.12,cx:STATION.rub,z0:0.54};CO.V=Math.PI*CO.r0*CO.r0*CO.L0;
+CO.outer=new THREE.Group();scene.add(CO.outer);CO.inner=mk(new THREE.BufferGeometry(),MAT.clayFlat,CO.outer);
+const rub={r:CO.r0,oval:1,s:0,sPrev:0,ph:0,idle:1,phi:0,dist:0,F:0,p:0,key:'',focus:new V3(STATION.rub,TOP+0.04,0.54),Q:basisQ(new V3(0,-0.2,1),UP),
+  enter(){S.pzBase=0;},exit(){},reset(){this.r=CO.r0;this.oval=1;this.s=0;this.dist=0;},
+  len(){return CO.V/(Math.PI*this.r*this.r*this.oval);},
+  update(dt){
+    if(I.down){if(Math.abs(I.dy)>0.5){this.s=clamp(this.s-I.dy*0.0008,-0.05,0.05);this.idle=0;}else{this.idle+=dt;if(this.idle>0.3){this.ph+=dt*2*Math.PI*1.3;this.s=0.045*Math.sin(this.ph);}}}
+    const ds=this.s-this.sPrev;this.sPrev=this.s;
+    const sig=sigmaY(S.moist);this.F=I.down?S.intent*90:0;const Aa=0.085*Math.max(0.003,this.r);this.p=this.F/Aa;
+    if(I.down&&this.p>sig&&Math.abs(ds)>0){this.r=Math.max(0.0042,this.r-0.0065*Math.min(2,this.p/sig-1)*Math.abs(ds));this.dist+=Math.abs(ds);}
+    if(I.down&&Math.abs(ds)<0.02*dt&&this.p>1.6*sig)this.oval=Math.max(0.55,this.oval-0.25*dt);
+    this.oval+=(1-this.oval)*Math.min(1,Math.abs(ds)*12);
+    if(this.len()>0.48)this.r=Math.sqrt(CO.V/(Math.PI*0.48*this.oval));
+    const L=this.len(),cz=CO.z0+this.s/2;this.phi+=(ds/2)/this.r;
+    const k=this.r.toFixed(4)+L.toFixed(3);if(k!==this.key){CO.inner.geometry.dispose();const g=new THREE.CapsuleGeometry(this.r,Math.max(0.001,L-2*this.r),4,11);g.rotateZ(Math.PI/2);CO.inner.geometry=g;this.key=k;}
+    CO.outer.position.set(CO.cx,TOP+this.r*this.oval,cz);CO.outer.scale.set(1,this.oval,1);CO.inner.rotation.x=this.phi;
+    const top=TOP+2*this.r*this.oval,spread=Math.max(0.058,L*0.27);
+    const col={a:new V3(CO.cx-L/2+this.r,TOP+this.r*this.oval,cz),b:new V3(CO.cx+L/2-this.r,TOP+this.r*this.oval,cz),r:this.r*this.oval};
+    for(const [h,side] of [[HR,-1],[HL,1]]){placeHand(h,PALM_C,new V3(CO.cx+side*spread,top+(I.down?0:0.025),CO.z0+this.s),this.Q);
+      const pl=tablePlane(h),cl={a:toLocal(h,col.a),b:toLocal(h,col.b),r:col.r};
+      for(const d of DIG)h.tgt[d]=curlToContact(d,POSE.lift[d],[d==='t'?34:SPLAY[d]*0.4,d==='t'?-6:28,d==='t'?4:32,d==='t'?4:20],cl,pl).a;
+      h.breath=I.down?0:0.3;h.pole=[0.6,0.7,0.3];h.posTau=0.045;h.rotTau=0.08;h.fTau=1;
+      if(this.F>0)arrow(new V3(CO.cx+side*spread,top+0.003,cz),new V3(0,-1,0),this.F);}
+  },
+  why(){const sig=sigmaY(S.moist);
+    if(this.F<=0)return `两掌平放在泥条上。<b>按住左键上下拖动鼠标</b>：手掌前后搓，泥条滚动（按住不动就自动来回）。泥条中心只走手掌行程的一半，这是滚动的几何关系。`;
+    let t=`每只手 <code>${f0(this.F)} N ÷ (8.5 cm × 泥条半径 ${mm(this.r)} mm) = ${f0(this.p/1000)} kPa</code>，屈服强度 ${f0(sig/1000)} kPa。`;
+    t+=this.p>sig?'泥条边滚边变细，体积不变所以变长，两只手跟着往外分。':'压强不够，只滚不细。';
+    if(this.oval<0.9)t+=` <b>泥条被压扁了</b>（截面高宽比 ${this.oval.toFixed(2)}）：用力压却不滚动，就会压成扁条。`;
+    if(this.len()>=0.479)t+=' 泥条已经 48 cm，再细就要掐断分段了。';return t;},
+  stats(){return [['泥条直径',mm(2*this.r)+' mm'],['泥条长度',f1(this.len()*100)+' cm'],['截面高宽比',this.oval.toFixed(2)],['累计滚动行程',f1(this.dist*100)+' cm']];}
+};
+
+// =================== 6 砸 ===================
+const SM={ax:STATION.smash-0.05,az:0.57,ar:[0.09,0.0675],atop:TOP+0.0576,rs:0.038,Cl:[0.004,-0.068,0.060]};
+SM.anvil=mk(rockGeo(0.09,2,0.08,3),MAT.stoneD,scene,SM.ax,TOP+0.0288,SM.az,1.0,0.32,0.75);
+SM.hammer=mk(rockGeo(0.040,2,0.10,11),MAT.stone,scene,STATION.smash-0.22,TOP+0.032,0.45,1.15,0.85,0.95);
+SM.hammerHome=SM.hammer.position.clone();
+SM.shard=mk(rockGeo(0.026,1,0.18,5),MAT.terra,scene,SM.ax,SM.atop+0.02,SM.az,1.1,0.8,1.0);
+const FR=[];
+function anvilTop(x,z){const dx=(x-SM.ax)/SM.ar[0],dz=(z-SM.az)/SM.ar[1],e=dx*dx+dz*dz;return e<1?TOP+0.0576*Math.sqrt(1-e*0.6):null;}
+function groundAt(x,z){const a=anvilTop(x,z);if(a!==null)return a;if(x>TABLE.x0&&x<TABLE.x1&&z>TABLE.z0&&z<TABLE.z1)return TOP;return 0;}
+const smash={phase:'ready',w:0,t:0,dmg:0,E:0,v:0,miss:0,hit:null,nfrag:0,focus:new V3(STATION.smash,TOP+0.10,0.55),
+  Qr:basisQ(new V3(0,-0.6,0.8),UP),Qu:basisQ(new V3(0,0.3,0.95),UP),Qh:basisQ(new V3(0,-0.78,0.62),UP),
+  enter(){S.pzBase=0;HR.root.add(SM.hammer);SM.hammer.position.fromArray(SM.Cl);SM.hammer.quaternion.identity();
+    this.grip={};for(const k of DIG)this.grip[k]=curlToContact(k,graspOpen(k),graspClosed(k),{a:SM.Cl,b:SM.Cl,r:SM.rs}).a;this.phase='ready';},
+  exit(){scene.attach(SM.hammer);SM.hammer.position.copy(SM.hammerHome);SM.hammer.quaternion.identity();HR.posTau=0.07;HR.rotTau=0.08;},
+  reset(){SM.shard.visible=true;SM.shard.material=MAT.terra;this.dmg=0;for(const f of FR)scene.remove(f.m);FR.length=0;this.hit=null;},
+  update(dt){
+    const R=HR;this.t+=dt;restFlat(HL,SM.ax+0.21,0.47);R.pole=[0.75,0.5,0.35];R.breath=0;for(const k of DIG)R.tgt[k]=this.grip[k].slice();
+    const A=aimPt(SM.ax,0.06,SM.az-0.04,SM.az+0.04,SM.atop)||new V3(SM.ax,SM.atop,SM.az);const rs=SM.rs;
+    if(this.phase==='ready'||this.phase==='windup'){
+      if(this.phase==='ready'&&I.down){this.phase='windup';this.w=0;}
+      if(this.phase==='windup')this.w=Math.min(1,this.w+dt/0.9);
+      const w=this.phase==='windup'?this.w:0;
+      const c=A.clone().add(new V3(0,rs+0.07+0.36*w,-0.10*w)),Q=this.Qr.clone().slerp(this.Qu,0.8*w);
+      placeHand(R,SM.Cl,c,Q);R.posTau=0.07;R.rotTau=0.08;
+      if(this.phase==='windup'&&!I.down){
+        const h0=c.y-rs-A.y,meff=0.70+0.60+0.40;
+        const Earm=0.5*(0.45*150*1.1+0.45*90*1.3)*w*S.intent;this.E=Earm+meff*G*h0;this.v=Math.sqrt(2*this.E/meff);
+        this.acc=this.v*this.v/(2*h0);this.h0=h0;this.S0=c;this.Q0=Q;const sg=0.004+0.0012*this.v;
+        this.I=A.clone().add(new V3(gauss()*sg,0,gauss()*sg));this.phase='strike';this.t=0;R.posTau=0.004;R.rotTau=0.006;}
+    }else if(this.phase==='strike'){
+      const fall=0.5*this.acc*this.t*this.t,fr=Math.min(1,fall/this.h0);
+      const c=new V3(this.S0.x+(this.I.x-this.S0.x)*fr,this.S0.y-Math.min(fall,this.h0),this.S0.z+(this.I.z-this.S0.z)*fr);
+      placeHand(R,SM.Cl,c,this.Q0.clone().slerp(this.Qh,fr));
+      if(fr>=1){this.impact();this.phase='recoil';this.t=0;}
+    }else if(this.phase==='recoil'){
+      const c=this.I.clone().add(new V3(0,rs+0.035*Math.sin(Math.min(1,this.t/0.3)*Math.PI*0.5),0));placeHand(R,SM.Cl,c,this.Qh);R.posTau=0.05;R.rotTau=0.07;
+      if(this.t>0.4){this.phase='ready';}
+    }
+    for(const f of FR){if(f.rest)continue;f.v.y-=G*dt;f.p.addScaledVector(f.v,dt);f.m.rotation.x+=f.w.x*dt;f.m.rotation.y+=f.w.y*dt;
+      const g=groundAt(f.p.x,f.p.z);if(f.p.y-f.r<g){f.p.y=g+f.r;if(f.v.y<0)f.v.y=-f.v.y*0.25;f.v.x*=0.6;f.v.z*=0.6;f.w.multiplyScalar(0.6);if(f.v.length()<0.06)f.rest=true;}
+      f.m.position.copy(f.p);}
+    if(this.phase==='strike')arrow(R.root.localToWorld(new V3(SM.Cl[0],SM.Cl[1]-rs,SM.Cl[2])),new V3(0,-1,0),Math.min(1000,this.E*30));
+  },
+  impact(){const sp=SM.shard.position;this.miss=Math.hypot(this.I.x-sp.x,this.I.z-sp.z);S.shake=0.006*Math.min(1,this.E/40);
+    if(SM.shard.visible&&this.miss<0.024){const Ec=6;
+      if(this.E>=Ec||this.dmg+this.E/Ec*0.6>=1){const n=this.E>=Ec?Math.min(16,2+Math.floor(2.2*Math.log2(this.E/Ec))):2;this.nfrag=n;SM.shard.visible=false;this.hit='break';
+        for(let i=0;i<n;i++){const r=0.026*Math.pow(1/n,1/3)*(0.75+0.5*Math.random()),a=Math.random()*Math.PI*2,s=(0.3+1.3*Math.random())*Math.sqrt(Math.min(this.E,60)/30);
+          const m=mk(rockGeo(r,1,0.25,i*13+Math.random()),MAT.terra);const p=sp.clone().add(new V3((Math.random()-0.5)*0.02,0.005,(Math.random()-0.5)*0.02));
+          FR.push({m,p,v:new V3(Math.cos(a)*s,0.4+1.2*Math.random()*Math.sqrt(Math.min(this.E,60)/30),Math.sin(a)*s),w:new V3(gauss()*15,gauss()*15,0),r:r*0.8,rest:false});m.position.copy(p);}}
+      else{this.dmg+=this.E/Ec*0.6;this.hit='crack';if(this.dmg>0.4)SM.shard.material=std(0x99543A,0.85,0,{flatShading:true});}}
+    else this.hit='miss';},
+  why(){
+    if(this.phase==='ready'&&!this.hit)return `右手握着 0.7 kg 的石锤，左手按住石砧。鼠标指落点，<b>按住左键</b>抬手蓄力（越久抬得越高），<b>松开</b>砸下。`;
+    if(this.phase==='windup'){this.hit=null;return `抬到 ${f0(this.w*100)}%：手臂做功的弧线越长，砸下去的动能越大。`;}
+    let t=`<code>E = η·(τ肩·Δθ肩 + τ肘·Δθ肘) + m·g·h = ${f1(this.E)} J</code>，等效质量 1.7 kg（石 0.7 + 手 0.6 + 手臂耦合 0.4），<code>v = √(2E/m) = ${f1(this.v)} m/s</code>。速度越快落点越散：本次偏了 ${mm(this.miss)} mm。`;
+    if(this.hit==='break')t+=` <b>陶块碎成 ${this.nfrag} 块</b>（断裂阈值约 6 J，能量越大碎块越多）。这就是第一章"敲碎做熟料"。按 H 换一块。`;
+    else if(this.hit==='crack')t+=` 能量低于 6 J，陶块只出了裂纹，累计损伤 ${Math.round(this.dmg*100)}%。`;
+    else if(this.hit==='miss')t+=SM.shard.visible?' <b>打偏了</b>，砸在石砧上。':' 陶块已经碎了，按 H 换一块。';return t;},
+  stats(){return [['阶段',{ready:'瞄准',windup:'蓄力',strike:'挥下',recoil:'回弹'}[this.phase]],['撞击能量',f1(this.E)+' J'],['撞击速度',f1(this.v)+' m/s'],['陶块',SM.shard.visible?('完整，损伤 '+Math.round(this.dmg*100)+'%'):'已碎']];}
+};
+
+// =================== 7/8 推 / 拉 ===================
+const CR={x:STATION.push,z:0.55,w:0.40,h:0.25,d:0.30,v:0,moving:false};
+CR.g=new THREE.Group();scene.add(CR.g);
+mk(BOX,MAT.wood,CR.g,0,0,0,CR.w,CR.h,CR.d);
+for(const sx of [-1,1])for(const sz of [-1,1])mk(BOX,MAT.woodD,CR.g,sx*(CR.w/2-0.012),0,sz*(CR.d/2-0.012),0.03,CR.h+0.004,0.03);
+for(const sz of [-1,1])mk(BOX,MAT.woodD,CR.g,0,CR.h/2-0.012,sz*(CR.d/2-0.012),CR.w+0.004,0.03,0.03);
+{const hb=new THREE.CylinderGeometry(0.013,0.013,0.24,14);hb.rotateZ(Math.PI/2);mk(hb,MAT.woodD,CR.g,0,0.025,-CR.d/2-0.035);
+ for(const sx of [-1,1])mk(BOX,MAT.woodD,CR.g,sx*0.105,0.025,-CR.d/2-0.018,0.02,0.02,0.036);}
+const crM=()=>S.massHeavy?45:20, MU_S=0.5, MU_K=0.4;
+function crateDyn(F,dt,dir){const N=crM()*G;if(!CR.moving&&F>MU_S*N)CR.moving=true;
+  if(CR.moving){CR.v+=(F-MU_K*N)/crM()*dt;if(CR.v<=0){CR.v=0;CR.moving=false;}CR.v=Math.min(CR.v,0.6);CR.z+=dir*CR.v*dt;}
+  if(CR.z>0.80){CR.z=0.80;CR.v=0;CR.moving=false;}if(CR.z<0.45){CR.z=0.45;CR.v=0;CR.moving=false;}}
+function placeCrate(){CR.g.position.set(CR.x,TOP+CR.h/2,CR.z);}
+placeCrate();
+function pushPullWhy(F,cap,dirName){const N=crM()*G,need=MU_S*N;
+  if(F<=0)return '';
+  let t=`${dirName}力 ${f0(F)} N（上限 ${f0(cap.F)} N，卡在<b>${BOTT[cap.bott]||'—'}</b>）。木箱 ${crM()} kg，起动要克服静摩擦 <code>μs·m·g = 0.5×${crM()}×9.81 = ${f0(need)} N</code>，动起来以后只要 <code>μk·m·g = ${f0(MU_K*N)} N</code>。`;
+  t+=F>need||CR.moving?' 箱子在动。':` <b>${dirName}不动</b>：按 C 换弓步，把脚撑开；或者按 R 加大用力。`;return t;}
+const push={F:0,cap:{F:0},focus:new V3(STATION.push,TOP+0.12,0.45),
+  enter(){S.pzBase=0;},exit(){},reset(){CR.z=0.55;CR.v=0;CR.moving=false;placeCrate();},
+  update(dt){const fz=CR.z-CR.d/2;S.leanMin=8;S.pzBase=clamp(CR.z-0.55,0,0.10);this.F=0;
+    for(const [h,side] of [[HR,-1],[HL,1]]){const q=basisQ(new V3(-side*0.22,1,0.12),new V3(0,0,-1));
+      placeHand(h,PALM_C,new V3(CR.x+side*0.10,TOP+0.15,fz-(I.down?0.0008:0.035)),q);setPose(h,blendPose(POSE.flat,POSE.relax,I.down?0.15:0.5));
+      h.pole=[0.55,0.85,0.15];h.breath=I.down?0:0.3;h.posTau=0.06;h.rotTau=0.08;h.fTau=1;}
+    if(I.down&&HR.reachOK&&HL.reachOK){this.cap=capacity(new V3(CR.x,TOP+0.15,fz),{x:1,y:0},'palm');this.F=S.intent*this.cap.F;
+      for(const side of [-1,1])arrow(new V3(CR.x+side*0.10,TOP+0.15,fz),new V3(0,0,1),this.F/2);}
+    crateDyn(this.F,dt,1);placeCrate();},
+  why(){if(!(HR.reachOK&&HL.reachOK)&&I.down)return '<b>手臂伸到头了</b>，按 W 往前走一步。';
+    return this.F>0?pushPullWhy(this.F,this.cap,'推'):`两掌贴在箱子正面，手指朝上，腕背伸。<b>按住左键</b>推。按 M 换成 45 kg 的箱子。`;},
+  stats(){return [['推力 / 上限',f0(this.F)+' / '+f0(this.cap.F||0)+' N'],['起动所需',f0(MU_S*crM()*G)+' N'],['箱子速度',f1(CR.v*100)+' cm/s'],['箱子质量',crM()+' kg']];}
+};
+const pull={F:0,cap:{F:0},focus:new V3(STATION.pull,TOP+0.12,0.45),Q:basisQ(new V3(0,-0.3,1),new V3(0,1,0.3)),
+  enter(){S.pzBase=0;},exit(){},reset(){push.reset();},
+  update(dt){const hz=CR.z-CR.d/2-0.035,hy=TOP+CR.h/2+0.025;S.leanMin=0;S.pzBase=clamp(CR.z-0.55,0,0.10);this.F=0;const u=UP.clone().applyQuaternion(this.Q);
+    for(const [h,side] of [[HR,-1],[HL,1]]){const x=CR.x+side*0.065,bar=new V3(x,hy,hz);
+      placeHand(h,PALM_C,bar.clone().addScaledVector(u,0.013+0.002+(I.down?0:0.03)),this.Q);
+      if(I.down)wrap(h,new V3(x-0.06,hy,hz),new V3(x+0.06,hy,hz),0.013,false);else setPose(h,POSE.open);
+      h.pole=[0.65,0.75,0.25];h.breath=I.down?0:0.3;h.posTau=0.06;h.rotTau=0.08;h.fTau=1;}
+    if(I.down){this.cap=capacity(new V3(CR.x,hy,hz),{x:-1,y:0},'palm');this.F=Math.min(S.intent*this.cap.F,2*S.intent*600);
+      for(const side of [-1,1])arrow(new V3(CR.x+side*0.065,hy,hz-0.02),new V3(0,0,-1),this.F/2);}
+    crateDyn(this.F,dt,-1);placeCrate();},
+  why(){return this.F>0?pushPullWhy(this.F,this.cap,'拉')+' 人往后仰、重心后移，拉力靠体重和脚底摩擦撑着。':'手掌罩在把手上方。<b>按住左键</b>：四指各自绕过木把手卷紧，然后往回拉。';},
+  stats(){return push.stats().map((r,i)=>i===0?['拉力 / 上限',f0(this.F)+' / '+f0(this.cap.F||0)+' N']:r);}
+};
+
+// =================== 9 抱 ===================
+const JR={x:STATION.hug,z:0.50,R:0.18,hb:0.23};
+{const pts=[[0,0],[0.105,0],[0.118,0.012],[0.150,0.070],[0.176,0.160],[0.180,0.230],[0.172,0.300],[0.148,0.365],[0.112,0.410],[0.088,0.432],[0.086,0.450],[0.096,0.458],[0.098,0.468],[0.084,0.470],[0.080,0.455]].map(p=>new THREE.Vector2(p[0],p[1]));
+ JR.mesh=mk(new THREE.LatheGeometry(pts,44),MAT.terraJar,scene,JR.x,TOP,JR.z);
+ const band=new THREE.TorusGeometry(0.1745,0.003,6,64);band.rotateX(Math.PI/2);mk(band,MAT.band,JR.mesh,0,0.30,0);mk(band,MAT.band,JR.mesh,0,0.31,0,1,1,1);}
+const jrM=()=>S.massHeavy?45:18;
+const hug={k:0,N:0,Ncap:0,need:0,focus:new V3(STATION.hug,TOP+0.22,0.48),
+  enter(){S.pzBase=0.06;},exit(){S.pzBase=0;},reset(){this.k=0;},
+  update(dt){S.leanMin=10;const th=112*D2R,C=new V3(JR.x,TOP+JR.hb+0.10*this.k,JR.z-0.04*this.k);
+    JR.mesh.position.set(JR.x,TOP+0.10*this.k,JR.z-0.04*this.k);
+    const levers=[];
+    for(const [h,side] of [[HR,-1],[HL,1]]){const n=new V3(side*Math.sin(th),0,-Math.cos(th)),p=C.clone().addScaledVector(n,JR.R+0.001);
+      const q=basisQ(new V3(side*Math.cos(th),-0.12,Math.sin(th)),n);placeHand(h,PALM_C,p.clone().addScaledVector(n,I.down?0:0.03),q);
+      if(I.down)wrap(h,C.clone().add(new V3(0,-0.06,0)),C.clone().add(new V3(0,0.06,0)),JR.R,false,k=>k==='t'?[40,-10,0,0]:[SPLAY[k]*0.5,0,5,3],k=>k==='t'?[10,30,40,40]:[SPLAY[k]*0.5,60,70,50]);
+      else setPose(h,POSE.open);
+      h.pole=[1.1,0.25,-0.05];h.breath=I.down?0:0.3;h.posTau=0.07;h.rotTau=0.09;h.fTau=1;
+      if(h.shoulder)levers.push(Math.hypot(h.shoulder.x-p.x,h.shoulder.z-p.z));
+      if(this.N>0)arrow(p,n.clone().negate(),this.N);}
+    const lever=levers.length?Math.max(0.2,(levers[0]+levers[1])/2):0.35;
+    this.Ncap=140/lever+0.4*110/0.30;this.need=jrM()*G/(2*0.55);
+    this.N=I.down?S.intent*this.Ncap:0;
+    if(I.down){if(this.N>=this.need)this.k=Math.min(1,this.k+dt/0.7);else this.k=Math.max(0,this.k-dt/0.5);}else this.k=Math.max(0,this.k-dt/0.6);
+  },
+  why(){if(this.N<=0)return `两臂绕到罐子后侧，手掌贴着罐肚。<b>按住左键</b>：两臂向内夹紧、往上抱起。按 M 换成装满水的罐子（45 kg）。`;
+    let t=`罐子 ${jrM()} kg，只靠两侧摩擦抱住，每侧夹紧力至少 <code>m·g ÷ (2μ) = ${jrM()}×9.81 ÷ (2×0.55) = ${f0(this.need)} N</code>。`;
+    t+=`夹紧力上限 <code>τ肩内收 ÷ 力臂 + 肘屈分量 ≈ ${f0(this.Ncap)} N</code>，现在 ${f0(this.N)} N。`;
+    t+=this.N>=this.need?' 抱起来了，罐子贴向胸口。':' <b>抱不住</b>，罐子往下滑：按 R 加大用力。真实做法是把手挪到罐肚下面托住，这样就不靠摩擦了。';return t;},
+  stats(){return [['夹紧力 / 上限',f0(this.N)+' / '+f0(this.Ncap)+' N'],['所需夹紧力',f0(this.need)+' N'],['抬起',Math.round(this.k*100)+'%'],['罐子质量',jrM()+' kg']];}
+};
+
+// =================== 动作表与主循环 ===================
+const ACTS=[['pick','1','拿起 / 放下',pick],['pinch','2','手指捏',pinch],['flick','3','弹',flick],['knead','4','揉',knead],['rub','5','搓',rub],
+  ['smash','6','砸',smash],['push','7','推',push],['pull','8','拉',pull],['hug','9','抱',hug]];
+const CTL={};for(const a of ACTS)CTL[a[0]]=a[3];
+function setAct(id){if(id===S.act)return;CTL[S.act].exit();S.act=id;S.leanMin=0;CTL[id].enter();I.down=false;
+  document.querySelectorAll('#acts button').forEach(b=>b.classList.toggle('on',b.dataset.v===id));}
+$('acts').innerHTML=ACTS.map(a=>`<button data-v="${a[0]}"><b>${a[1]}</b>${a[2]}</button>`).join('');
+$('acts').addEventListener('click',e=>{const b=e.target.closest?e.target.closest('button'):null;if(b)setAct(b.dataset.v);});
+
+const CAM={zi:0,levels:[0,0.42,0.65,1.0,1.6,2.5,3.6],yaw:-0.55,pitch:0.42,ly:0,lp:0,pos:new V3(),look:new V3(),init:false};
+const focusSm=new V3(STATION.pick,TOP+0.05,0.55);
+function eyePos(){return body.torso.localToWorld(new V3(0,0.82,0.12));}
+function updateCamera(dt){
+  focusSm.lerp(CTL[S.act].focus,1-Math.exp(-dt/0.25));const r=CAM.levels[CAM.zi];let p,l;
+  if(r===0){p=eyePos();const d=focusSm.clone().sub(p).normalize();const yw=Math.atan2(d.x,d.z)+CAM.ly,pt=clamp(Math.asin(d.y)+CAM.lp,-1.45,1.2);
+    l=p.clone().add(new V3(Math.sin(yw)*Math.cos(pt),Math.sin(pt),Math.cos(yw)*Math.cos(pt)));}
+  else{const cp=Math.cos(CAM.pitch);p=focusSm.clone().add(new V3(Math.sin(CAM.yaw)*cp,Math.sin(CAM.pitch),-Math.cos(CAM.yaw)*cp).multiplyScalar(r));if(p.y<0.12)p.y=0.12;l=focusSm.clone();}
+  if(!CAM.init){CAM.pos.copy(p);CAM.look.copy(l);CAM.init=true;}
+  const k=1-Math.exp(-dt/0.09);CAM.pos.lerp(p,k);CAM.look.lerp(l,k);camera.position.copy(CAM.pos);
+  if(S.shake>0){camera.position.add(new V3(gauss()*S.shake,gauss()*S.shake,0));S.shake*=Math.exp(-dt*18);if(S.shake<1e-4)S.shake=0;}
+  camera.lookAt(CAM.look);
+  const fov=r===0?72:52;if(Math.abs(camera.fov-fov)>0.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix();}
+  const fp=CAM.pos.distanceTo(eyePos())<0.12;for(const m of body.head)m.material=fp?MAT.ghost:(m===body.head[0]?MAT.shell:MAT.frame);
+  keyL.position.copy(focusSm).add(new V3(0.9,2.6,1.3));keyL.target.position.copy(focusSm);keyL.target.updateMatrixWorld();
+  fillL.position.copy(focusSm).add(new V3(-1.5,1.2,-1.0));fillL.target.position.copy(focusSm);fillL.target.updateMatrixWorld();
+}
+const ray=new THREE.Raycaster(),plane=new THREE.Plane();
+function doAim(){ray.setFromCamera(I.ndc,camera);const y=S.act==='smash'?SM.atop:TOP;plane.set(UP,-y);const p=new V3();I.aim=ray.ray.intersectPlane(plane,p)?p:null;}
+
+function step(dt){
+  S.t+=dt;S.px+=(STATION[S.act]-S.px)*Math.min(1,dt*3);
+  if(I.keys.KeyW)S.pzUser=Math.min(0.14,S.pzUser+0.5*dt);if(I.keys.KeyS)S.pzUser=Math.max(-0.30,S.pzUser-0.5*dt);
+  S.pz+=(clamp(S.pzBase+S.pzUser,-0.35,0.10)-S.pz)*Math.min(1,dt*3);
+  doAim();arwN=0;for(const a of ARW)a.visible=false;
+  CTL[S.act].update(dt);I.dy=0;guardTable(HR);guardTable(HL);
+  S.lean+=(Math.max(reachLean(),S.leanMin)-S.lean)*Math.min(1,dt*4);
+  updateBody();updateHand(HR,dt);updateHand(HL,dt);
+  const wR=updateArm('R',HR),wL=updateArm('L',HL);applyHand(HR,wR);applyHand(HL,wL);
+  updateCamera(dt);
+}
+
+// =================== HUD ===================
+function panel(){const c=CTL[S.act],name=ACTS.find(a=>a[0]===S.act)[2];
+  $('mode').textContent=`${CAM.levels[CAM.zi]===0?'第一人称':'环绕 '+CAM.levels[CAM.zi]+' m'} · ${STANCES[S.stance].name} · 前倾 ${Math.round(S.lean)}° · 用力 ${Math.round(S.intent*100)}% · 含水率 ${S.moist}%`;
+  $('pt').textContent=name;
+  $('kv').innerHTML=c.stats().map(r=>`<div>${r[0]}</div><div>${r[1]}</div>`).join('')+
+    `<div>右手食指 掌指/近节/远节</div><div>${HR.ang.i.slice(1).map(v=>Math.round(v)).join(' / ')}°</div>`+
+    `<div>右手拇指 外展/屈/掌指/指间</div><div>${HR.ang.t.map(v=>Math.round(v)).join(' / ')}°</div>`;
+  $('why').innerHTML=c.why()||'';}
+
+// =================== 输入 ===================
+function resize(){const w=app.clientWidth||1280,h=app.clientHeight||720;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('mousedown',e=>{if(e.button===0)I.down=true;if(e.button===2)I.rdrag=true;});
+window.addEventListener('mouseup',e=>{if(e.button===0)I.down=false;if(e.button===2)I.rdrag=false;});
+canvas.addEventListener('mousemove',e=>{const r=canvas.getBoundingClientRect();
+  if(I.rdrag){const dx=e.movementX||0,dy=e.movementY||0;if(CAM.levels[CAM.zi]===0){CAM.ly-=dx*0.004;CAM.lp=clamp(CAM.lp-dy*0.004,-1,1);}else{CAM.yaw-=dx*0.006;CAM.pitch=clamp(CAM.pitch+dy*0.004,-0.05,1.35);}}
+  else{I.ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);if(I.down)I.dy+=e.movementY||0;}});
+canvas.addEventListener('wheel',e=>{e.preventDefault();CAM.zi=clamp(CAM.zi+(e.deltaY>0?1:-1),0,CAM.levels.length-1);if(CAM.zi===0){CAM.ly=0;CAM.lp=0;}},{passive:false});
+window.addEventListener('keydown',e=>{I.keys[e.code]=true;if(e.repeat)return;
+  const a=ACTS.find(x=>'Digit'+x[1]===e.code);if(a){setAct(a[0]);return;}
+  if(e.code==='Space'){I.down=true;e.preventDefault();}
+  else if(e.code==='KeyR')S.intent=Math.min(1,+(S.intent+0.1).toFixed(2));
+  else if(e.code==='KeyF')S.intent=Math.max(0.05,+(S.intent-0.1).toFixed(2));
+  else if(e.code==='KeyT')S.moist=Math.min(28,S.moist+0.5);
+  else if(e.code==='KeyG')S.moist=Math.max(15,S.moist-0.5);
+  else if(e.code==='KeyC')S.stance=S.stance==='stand'?'lunge':'stand';
+  else if(e.code==='KeyM')S.massHeavy=!S.massHeavy;
+  else if(e.code==='KeyV')S.arrows=!S.arrows;
+  else if(e.code==='KeyH'){const c=CTL[S.act];if(c.reset)c.reset();}
+  else if(e.code==='Digit0'){CAM.zi=0;CAM.ly=0;CAM.lp=0;}});
+window.addEventListener('keyup',e=>{I.keys[e.code]=false;if(e.code==='Space')I.down=false;});
+window.addEventListener('blur',()=>{I.keys={};I.down=false;I.rdrag=false;});
+
+resize();CTL[S.act].enter();document.querySelectorAll('#acts button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.act));
+for(const h of [HR,HL]){h.pos.set(S.px,1.0,0.3);h.q.identity();}
+let last=performance.now(),tick=0;
+function frame(now){const dt=Math.min(0.033,Math.max(0.001,(now-last)/1000));last=now;step(dt);renderer.render(scene,camera);if((tick++%5)===0)panel();requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+window.__dbg={camera,panel,ACTS,pick,S,I,HR,HL,CTL,setAct,step,scene,CAM,KN,CO,SM,CR,JR,PB,PL,GRAB,FR,digitWorld,TOP};
+
+</script>
+</body>
+</html>

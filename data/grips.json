@@ -1,0 +1,35 @@
+{
+  "_note": "平面发力模型用的手型。d = 接触点离腕的距离；w = 侧视接触长度；A = 每只手接触面积；align = 力沿前臂方向（腕伸直）",
+  "palm": {
+    "name": "全掌",
+    "contactOffset": 0.085,
+    "contactWidth": 0.1,
+    "area": 0.01,
+    "alignWithForearm": false,
+    "maxForce": null
+  },
+  "heel": {
+    "name": "掌根",
+    "contactOffset": 0.03,
+    "contactWidth": 0.05,
+    "area": 0.0035,
+    "alignWithForearm": false,
+    "maxForce": null
+  },
+  "fist": {
+    "name": "拳面",
+    "contactOffset": 0.095,
+    "contactWidth": 0.06,
+    "area": 0.003,
+    "alignWithForearm": true,
+    "maxForce": null
+  },
+  "thumb": {
+    "name": "拇指",
+    "contactOffset": 0.12,
+    "contactWidth": 0.02,
+    "area": 0.0004,
+    "alignWithForearm": true,
+    "maxForce": 150
+  }
+}

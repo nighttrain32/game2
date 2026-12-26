@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第一人称发力示范</title>
+<style>
+:root{--page-bg:#ECEEF0;--page-panel:rgba(247,248,249,0.93);--page-ink:#1E2830;--page-ink2:#56636E;--page-mute:#8C979F;--page-line:#D3D8DC;--page-accent:#D9481C;
+--page-sans:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;--page-mono:"Cascadia Mono",Consolas,"SF Mono",monospace}
+html,body{margin:0;height:100%;background:var(--page-bg);font-family:var(--page-sans);color:var(--page-ink);overflow:hidden}
+#app{position:relative;width:100%;height:100vh;min-height:560px}
+#c{display:block;width:100%;height:100%;cursor:crosshair}
+.hud{position:absolute;pointer-events:none;font-size:13px;line-height:1.45}
+#tl{left:14px;top:10px}
+#tl h1{font-size:18px;margin:0 0 2px;font-weight:650}
+#mode{font-family:var(--page-mono);font-size:12px;color:var(--page-ink2);background:var(--page-panel);padding:2px 6px;display:inline-block}
+#panel{right:14px;top:10px;width:290px;background:var(--page-panel);border:1px solid var(--page-line);padding:10px 12px}
+.lab{font-size:12px;color:var(--page-mute);display:flex;justify-content:space-between;margin-top:6px}
+.lab span{font-family:var(--page-mono);color:var(--page-ink2)}
+.big{font-family:var(--page-mono);font-size:30px;font-weight:600;line-height:1.1}
+.big small{font-size:14px;color:var(--page-ink2);font-weight:400}
+.track{position:relative;height:8px;background:#E2E6E9;margin:4px 0}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--page-ink)}
+.fill.hot{background:var(--page-accent)}
+.mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--page-accent)}
+#bott{font-size:13px;color:var(--page-ink2)} #bott b{color:var(--page-accent);font-weight:600}
+.kv{display:grid;grid-template-columns:1fr auto;gap:1px 10px;font-size:12.5px;margin-top:6px}
+.kv div:nth-child(even){font-family:var(--page-mono);text-align:right}
+#why{left:14px;bottom:40px;max-width:min(600px,calc(100% - 340px));background:var(--page-panel);border-left:3px solid var(--page-accent);padding:8px 12px}
+#why code{font-family:var(--page-mono);font-size:12px;background:#E6E9EB;padding:0 4px}
+#keys{left:14px;bottom:10px;font-size:12px;color:var(--page-ink2);background:var(--page-panel);padding:2px 6px}
+#cross{left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;display:none}
+#cross:before,#cross:after{content:"";position:absolute;background:var(--page-ink)}
+#cross:before{left:7px;top:0;width:2px;height:16px}#cross:after{top:7px;left:0;height:2px;width:16px}
+#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(236,238,240,0.55);cursor:pointer}
+#start .box{background:#F7F8F9;border:1px solid var(--page-line);padding:16px 22px;max-width:470px;font-size:14px;line-height:1.6}
+#start b{font-size:16px}
+@media (max-width:820px){#panel{width:220px;font-size:12px}#why{max-width:calc(100% - 28px);bottom:150px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+  <div class="hud" id="tl"><h1>第一人称：看着自己的手用力</h1><div id="mode"></div></div>
+  <div class="hud" id="panel">
+    <div class="lab">双手合力 / 当前姿势的上限</div>
+    <div class="big"><span id="fNow">0</span><small> / <span id="fCap">—</span> N</small></div>
+    <div class="track"><div class="fill" id="fBar"></div></div>
+    <div id="bott">瓶颈：—</div>
+    <div class="lab">每只手的压强 / 泥的屈服强度 <span id="vP">—</span></div>
+    <div class="track"><div class="fill" id="pFill"></div><div class="mark" id="pMark"></div></div>
+    <div class="kv">
+      <div>上身前倾（自动）</div><div id="kLean">—</div>
+      <div>肘关节弯曲</div><div id="kElbow">—</div>
+      <div>腕关节背伸</div><div id="kWrist">—</div>
+      <div>累计揉压功</div><div id="kWork">0 J</div>
+    </div>
+  </div>
+  <div class="hud" id="why"></div>
+  <div class="hud" id="keys">鼠标 转视角 · 滚轮 拉近/拉远 · 按住左键 手放下并用力 · WASD 走 · C 站立/弓步 · Q 单手/双手 · Tab 换手 · 1–4 手型 · R/F 用力大小 · T/G 含水率 · H 重置泥 · V 力箭头 · Esc 解锁</div>
+  <div class="hud" id="cross"></div>
+  <div id="start"><div class="box">
+    <b>点一下开始</b><br>
+    鼠标会被锁定用来转视角，按 Esc 解锁。<br>
+    <b style="font-size:14px">滚轮往后拉</b>：第一人称（只看到手）→ 越肩 → 全身。<br>
+    准星对准泥团，<b style="font-size:14px">按住左键</b>，手就放下去用力；松开，手抬起 3 cm。<br>
+    浏览器不允许锁定鼠标时：直接用鼠标指着目标，<b style="font-size:14px">按住右键拖动</b>转视角。
+  </div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160/build/three.min.js"></script>
+<script>
+/*PHYSICS-START*/
+const G = 9.81;
+const BODY = { M:100, Lt:0.58, L1:0.372, L2:0.292, mHat:57.8, hatCom:0.36, mUA:2.8, mFA:1.6, mH:0.6, mLeg:32.2 };
+const TQ = { shoulder:[130,150], elbow:[110,90], wrist:[20,30], hip:[400,250] };
+const STANCES = {
+  stand:{ name:'站立', hipY:1.06, sup:[-0.07,0.23], legsX:0.00 },
+  lunge:{ name:'弓步', hipY:0.96, sup:[-0.50,0.42], legsX:-0.02 },
+  kneel:{ name:'跪姿', hipY:0.55, sup:[-0.50,0.06], legsX:-0.12 }
+};
+const GRIPS = {
+  palm :{ name:'全掌', d:0.085, w:0.10, A:0.0100, align:false, limit:Infinity },
+  heel :{ name:'掌根', d:0.030, w:0.05, A:0.0035, align:false, limit:Infinity },
+  fist :{ name:'拳面', d:0.095, w:0.06, A:0.0030, align:true,  limit:Infinity },
+  thumb:{ name:'拇指', d:0.120, w:0.02, A:0.0004, align:true,  limit:150 }
+};
+const MU_FEET = 0.6;
+function sigmaY(w){ return 150000*Math.exp(-(w-16)/3.2); }
+function normDeg(a){ a = a*180/Math.PI; while(a>180)a-=360; while(a<-180)a+=360; return a; }
+function twoLink(S,T,a,b){
+  const dx=T.x-S.x, dy=T.y-S.y; let r=Math.hypot(dx,dy), ok=true;
+  const rmax=a+b-1e-4, rmin=Math.abs(a-b)+1e-3;
+  if(r>rmax){ r=rmax; ok=false; } if(r<rmin){ r=rmin; ok=false; }
+  const ang=Math.atan2(dy,dx);
+  const c=(a*a+r*r-b*b)/(2*a*r), phi=Math.acos(Math.max(-1,Math.min(1,c)));
+  const q1=ang-phi;
+  return { E:{x:S.x+a*Math.cos(q1), y:S.y+a*Math.sin(q1)}, T:{x:S.x+r*Math.cos(ang), y:S.y+r*Math.sin(ang)}, ok };
+}
+function solvePose(cfg,C){
+  const stn=STANCES[cfg.stance], gr=GRIPS[cfg.grip], th=cfg.lean*Math.PI/180;
+  const H={x:0,y:stn.hipY};
+  const S={x:H.x+BODY.Lt*Math.sin(th), y:H.y+BODY.Lt*Math.cos(th)};
+  let E,W,Cc,ok;
+  if(!gr.align){
+    const r=twoLink(S,{x:C.x-gr.d,y:C.y+0.025},BODY.L1,BODY.L2);
+    E=r.E; W=r.T; ok=r.ok; Cc={x:W.x+gr.d, y:W.y-0.025};
+  } else {
+    const r=twoLink(S,C,BODY.L1,BODY.L2+gr.d);
+    E=r.E; Cc=r.T; ok=r.ok;
+    const k=BODY.L2/(BODY.L2+gr.d); W={x:E.x+(Cc.x-E.x)*k, y:E.y+(Cc.y-E.y)*k};
+  }
+  const q1=Math.atan2(E.y-S.y,E.x-S.x), q2=Math.atan2(W.y-E.y,W.x-E.x);
+  const handAng = gr.align ? q2 : 0;
+  return { H,S,E,W,C:Cc,ok,th,handAng, elbowFlex:normDeg(q2-q1), wristExt:normDeg(handAng-q2) };
+}
+function wristFactor(ext){ return ext<=55 ? 1 : Math.max(0.1, 1-Math.pow((ext-55)/30,2)); }
+function buildConstraints(cfg,P,u){
+  const stn=STANCES[cfg.stance], gr=GRIPS[cfg.grip], nh=cfg.hands;
+  const {H,S,E,W,C}=P;
+  const armW=[ {m:BODY.mUA, x:S.x+0.436*(E.x-S.x)}, {m:BODY.mFA, x:E.x+0.43*(W.x-E.x)},
+               {m:BODY.mH,  x:W.x+0.07*Math.cos(P.handAng)} ];
+  const idle=[ {m:BODY.mUA,x:S.x}, {m:BODY.mFA,x:S.x+0.02}, {m:BODY.mH,x:S.x+0.03} ];
+  const upper=[ {m:BODY.mHat, x:H.x+BODY.hatCom*Math.sin(P.th)} ].concat(armW, nh===2?armW:idle);
+  const Mg=BODY.M*G;
+  let mx=BODY.mLeg*stn.legsX; for(const p of upper) mx+=p.m*p.x;
+  const xcm=mx/BODY.M;
+  const gT=(list,px)=>list.reduce((s,p)=>s+p.m*G*(p.x-px),0);
+  const gS=gT(armW,S.x), gE=gT(armW.slice(1),E.x), gW=gT(armW.slice(2),W.x), gH=gT(upper,H.x);
+  const a=(J)=> (C.x-J.x)*u.y - (C.y-J.y)*u.x;
+  const aS=a(S), aE=a(E), aW=a(W), aH=nh*a(H);
+  const kw=gr.align?1:wristFactor(P.wristExt);
+  const cons=[];
+  const joint=(key,gq,aq,k)=>{ const [tp,tn]=TQ[key];
+    cons.push({id:key+'+', c0:tp*k-gq, c1:-aq}); cons.push({id:key+'-', c0:tn*k+gq, c1:aq}); };
+  joint('shoulder',gS,aS,1); joint('elbow',gE,aE,1); joint('wrist',gW,aW,kw); joint('hip',gH,aH,1);
+  cons.push({id:'lift', c0:Mg, c1:nh*u.y});
+  cons.push({id:'fric', c0:MU_FEET*Mg, c1:MU_FEET*nh*u.y-nh*Math.abs(u.x)});
+  const mom=C.x*u.y-C.y*u.x, [heel,toe]=stn.sup;
+  cons.push({id:'heel', c0:Mg*(xcm-heel), c1:nh*(mom-heel*u.y)});
+  cons.push({id:'toe',  c0:Mg*(toe-xcm),  c1:nh*(toe*u.y-mom)});
+  if(isFinite(gr.limit)) cons.push({id:'grip', c0:gr.limit, c1:-1});
+  return { cons, xcm, Mg, nh, kw, mom };
+}
+function sRange(cons){
+  let smin=0, smax=Infinity, bott=null, low=null;
+  for(const c of cons){
+    if(c.c1<-1e-9){ const b=c.c0/(-c.c1); if(b<smax){ smax=b; bott=c.id; } }
+    else if(c.c1>1e-9){ const b=-c.c0/c.c1; if(b>smin){ smin=b; low=c.id; } }
+  }
+  return { smin, smax:Math.max(0,smax), bott, low, feasible: smin<=smax+1e-6 };
+}
+// posture solver: pick trunk lean (deg) for a planar contact target
+function solveLean(stance,grip,hands,px,py,pressing,curLean){
+  let best=null, bs=-1e9;
+  for(let L=0;L<=65;L+=5){
+    const cfg={stance,grip,lean:L,hands};
+    const P=solvePose(cfg,{x:px,y:py}); if(!P.ok) continue;
+    const R=sRange(buildConstraints(cfg,P,{x:0,y:-1}).cons); if(!R.feasible) continue;
+    let sc;
+    if(pressing) sc=hands*R.smax-3*Math.abs(L-curLean);
+    else { if(R.smin>1) continue; sc=-Math.abs(L-15); }
+    if(sc>bs){ bs=sc; best=L; }
+  }
+  return best;
+}
+/*PHYSICS-END*/
+
+const $=id=>document.getElementById(id);
+const V3=THREE.Vector3, UP=new V3(0,1,0), DOWN=new V3(0,-1,0), ZERO2=new THREE.Vector2(0,0);
+const TABLE={x0:-0.5,x1:0.5,z0:0.30,z1:0.95,top:0.85};
+const NX=64, CD=0.005, GX0=-0.16, GZ0=0.34;
+const clayH=new Float32Array(NX*NX), lock=new Uint8Array(NX*NX);
+const S={ pos:new V3(0,0,0), psi:0, theta:0, phi:-0.7, d:0, dS:0, lean:15, stance:'stand', grip:'heel', both:true, active:'R',
+  intent:0.9, moist:21, press:false, F:0, W:0, locked:false, wasLocked:false, fallback:false, rdrag:false,
+  ndc:new THREE.Vector2(0,0), keys:{}, arrows:true, eyeS:null };
+let clayDirty=true, V={};
+
+function resetClay(){
+  for(let j=0;j<NX;j++) for(let i=0;i<NX;i++){
+    const x=GX0+(i+0.5)*CD, z=GZ0+(j+0.5)*CD; let h=0;
+    if(x>-0.10&&x<0.10&&z>0.40&&z<0.60){ const t=Math.min(x+0.10,0.10-x,z-0.40,0.60-z)/0.025; h=0.08*Math.min(1,0.6+0.4*t); }
+    clayH[j*NX+i]=h;
+  }
+  S.W=0; clayDirty=true;
+}
+function clayAt(x,z){ const i=Math.floor((x-GX0)/CD), j=Math.floor((z-GZ0)/CD); return (i<0||j<0||i>=NX||j>=NX)?0:clayH[j*NX+i]; }
+function inTable(x,z){ return x>=TABLE.x0&&x<=TABLE.x1&&z>=TABLE.z0&&z<=TABLE.z1; }
+function H(x,z){ return inTable(x,z)? TABLE.top+clayAt(x,z) : 0; }
+function patchIdx(x,z,w){
+  const i0=Math.max(0,Math.floor((x-w/2-GX0)/CD)), i1=Math.min(NX-1,Math.floor((x+w/2-GX0)/CD));
+  const j0=Math.max(0,Math.floor((z-w/2-GZ0)/CD)), j1=Math.min(NX-1,Math.floor((z+w/2-GZ0)/CD));
+  return (i0>i1||j0>j1)?null:[i0,i1,j0,j1];
+}
+function surfUnder(x,z,w){
+  if(!inTable(x,z)) return 0;
+  const p=patchIdx(x,z,w); let m=0;
+  if(p) for(let j=p[2];j<=p[3];j++) for(let i=p[0];i<=p[1];i++) m=Math.max(m,clayH[j*NX+i]);
+  return TABLE.top+m;
+}
+function pressClay(x,z,w,A,Fh,dt){
+  const sig=sigmaY(S.moist), p=patchIdx(x,z,w);
+  if(!p||!inTable(x,z)) return {pr:0,frac:1,onClay:false,sig};
+  let maxh=0, cnt=0, tot=0;
+  for(let j=p[2];j<=p[3];j++) for(let i=p[0];i<=p[1];i++){ maxh=Math.max(maxh,clayH[j*NX+i]); lock[j*NX+i]=1; }
+  if(maxh<0.0005) return {pr:Fh/A,frac:1,onClay:false,sig};
+  for(let j=p[2];j<=p[3];j++) for(let i=p[0];i<=p[1];i++){ tot++; if(clayH[j*NX+i]>=maxh-0.002) cnt++; }
+  const frac=cnt/tot, pr=Fh/(A*frac);
+  if(pr>sig){
+    const dh=Math.min(0.15,0.06*(pr/sig-1))*dt, newH=Math.max(0,maxh-dh); let Vr=0;
+    for(let j=p[2];j<=p[3];j++) for(let i=p[0];i<=p[1];i++){ const k=j*NX+i; if(clayH[k]>newH){ Vr+=clayH[k]-newH; clayH[k]=newH; } }
+    const ring=[];
+    for(let j=p[2]-2;j<=p[3]+2;j++) for(let i=p[0]-2;i<=p[1]+2;i++){
+      if(i<0||j<0||i>=NX||j>=NX) continue; if(i>=p[0]&&i<=p[1]&&j>=p[2]&&j<=p[3]) continue; ring.push(j*NX+i); }
+    if(ring.length){ const add=Vr/ring.length; for(const k of ring) clayH[k]+=add; }
+    S.W+=Fh*(maxh-newH); clayDirty=true;
+  }
+  return {pr,frac,onClay:true,sig};
+}
+function relaxClay(){
+  const lim=Math.max(0.6,Math.min(40,sigmaY(S.moist)/3000))*CD;
+  const pair=(a,b)=>{ if(lock[a]||lock[b]) return; const d=clayH[a]-clayH[b];
+    if(d>lim){ const m=(d-lim)*0.25; clayH[a]-=m; clayH[b]+=m; clayDirty=true; }
+    else if(-d>lim){ const m=(-d-lim)*0.25; clayH[a]+=m; clayH[b]-=m; clayDirty=true; } };
+  for(let it=0;it<2;it++) for(let j=0;j<NX;j++) for(let i=0;i<NX;i++){ const k=j*NX+i; if(i+1<NX) pair(k,k+1); if(j+1<NX) pair(k,k+NX); }
+}
+
+// ---------------- three.js scene ----------------
+const app=$('app'), canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xECEEF0); scene.fog=new THREE.Fog(0xECEEF0,7,24);
+const camera=new THREE.PerspectiveCamera(75,1,0.03,60);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8f979e,1.1));
+const sun=new THREE.DirectionalLight(0xffffff,1.7); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-1.6,right:1.6,top:1.6,bottom:-1.6,near:0.5,far:10}); sun.shadow.bias=-0.0004;
+scene.add(sun); scene.add(sun.target);
+const lam=c=>new THREE.MeshLambertMaterial({color:c});
+const box=new THREE.BoxGeometry(1,1,1);
+function mk(mat,parent){ const m=new THREE.Mesh(box,mat); m.castShadow=true; m.receiveShadow=true; (parent||scene).add(m); return m; }
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),lam(0xD9DDE0)); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+const grid=new THREE.GridHelper(20,80,0xC6CBCF,0xCDD2D5); grid.position.y=0.001; scene.add(grid);
+const tTop=mk(lam(0xC3C9CE)); tTop.position.set(0,TABLE.top-0.0225,(TABLE.z0+TABLE.z1)/2); tTop.scale.set(TABLE.x1-TABLE.x0,0.045,TABLE.z1-TABLE.z0);
+for(const [x,z] of [[TABLE.x0+0.04,TABLE.z0+0.04],[TABLE.x1-0.04,TABLE.z0+0.04],[TABLE.x0+0.04,TABLE.z1-0.04],[TABLE.x1-0.04,TABLE.z1-0.04]]){
+  const l=mk(lam(0xAEB5BB)); l.position.set(x,(TABLE.top-0.045)/2,z); l.scale.set(0.04,TABLE.top-0.045,0.04); }
+// clay as 5 mm voxel columns
+const geoC=new THREE.BoxGeometry(CD,1,CD); geoC.translate(0,0.5,0);
+const clayMesh=new THREE.InstancedMesh(geoC,new THREE.MeshLambertMaterial({color:0xffffff}),NX*NX);
+clayMesh.castShadow=true; clayMesh.receiveShadow=true; clayMesh.frustumCulled=false; scene.add(clayMesh);
+const jit=new Float32Array(NX*NX); for(let k=0;k<jit.length;k++) jit[k]=Math.random()*0.07-0.035;
+const M4=new THREE.Matrix4(), col=new THREE.Color();
+function updateClayMesh(){
+  const d=Math.max(0,Math.min(1,(S.moist-14)/14)), r0=(176-50*d)/255, g0=(124-40*d)/255, b0=(86-30*d)/255;
+  for(let k=0;k<NX*NX;k++){
+    const h=clayH[k], i=k%NX, j=(k/NX)|0;
+    if(h<0.0005) M4.makeScale(1e-5,1e-5,1e-5); else M4.makeScale(1,Math.max(CD,Math.round(h/CD)*CD),1);
+    M4.setPosition(GX0+(i+0.5)*CD,TABLE.top,GZ0+(j+0.5)*CD); clayMesh.setMatrixAt(k,M4);
+    const q=1+jit[k]; col.setRGB(r0*q,g0*q,b0*q,THREE.SRGBColorSpace); clayMesh.setColorAt(k,col);
+  }
+  clayMesh.instanceMatrix.needsUpdate=true; if(clayMesh.instanceColor) clayMesh.instanceColor.needsUpdate=true;
+}
+// robot (box style, palette from 00-总体架构 §8)
+const MAT={ body:lam(0x6B7883), near:lam(0x1E2830), far:lam(0xB4BCC2), joint:lam(0xF3F4F5),
+  hot:new THREE.MeshBasicMaterial({color:0xD9481C}), ghost:new THREE.MeshLambertMaterial({colorWrite:false,depthWrite:false}) };
+const legs=[]; for(let k=0;k<6;k++) legs.push(mk(MAT.body));
+const hipG=new THREE.Group(); scene.add(hipG); const torsoP=new THREE.Group(); hipG.add(torsoP);
+const torso=mk(MAT.body,torsoP); torso.position.set(0,0.29,0); torso.scale.set(0.44,0.58,0.25);
+const head=mk(MAT.body,torsoP); head.position.set(0,0.80,0.02); head.scale.set(0.20,0.24,0.22);
+const hipJ=mk(MAT.joint); hipJ.scale.setScalar(0.05);
+const sqGeo=new THREE.BufferGeometry().setFromPoints([new V3(-0.5,0,-0.5),new V3(0.5,0,-0.5),new V3(0.5,0,0.5),new V3(-0.5,0,0.5)]);
+function makeArm(isR){
+  const a={isR, ua:mk(MAT.far), fa:mk(MAT.far), hand:new THREE.Group(), js:[mk(MAT.joint),mk(MAT.joint),mk(MAT.joint)], ok:false};
+  a.js.forEach(j=>j.scale.setScalar(0.045)); scene.add(a.hand);
+  a.palm=mk(MAT.far,a.hand); a.fp=new THREE.Group(); a.hand.add(a.fp); a.fing=mk(MAT.far,a.fp); a.thumb=mk(MAT.far,a.hand);
+  a.marker=new THREE.LineLoop(sqGeo,new THREE.LineBasicMaterial({color:0x56636E})); scene.add(a.marker);
+  a.arrow=new THREE.ArrowHelper(new V3(0,-1,0),new V3(),0.1,0xD9481C,0.03,0.022); scene.add(a.arrow);
+  return a;
+}
+const arms={R:makeArm(true), L:makeArm(false)};
+function setArmMat(a,m){ a.ua.material=a.fa.material=a.palm.material=a.fing.material=a.thumb.material=m; }
+const _t=new V3();
+function limb(m,A,B,w,t){
+  m.position.copy(A).add(B).multiplyScalar(0.5); m.scale.set(w,t||w,Math.max(A.distanceTo(B),1e-4));
+  _t.copy(B); if(Math.abs(B.x-A.x)<1e-4&&Math.abs(B.z-A.z)<1e-4) _t.x+=2e-4; m.lookAt(_t);
+}
+function poseHand(a,grip){
+  const inner=a.isR?1:-1;   // hand local +x points to the body's left
+  if(grip==='palm'||grip==='heel'){
+    a.palm.position.set(0,-0.005,0.055); a.palm.scale.set(0.105,0.032,0.11);
+    a.fp.position.set(0,-0.005,0.11); a.fp.rotation.set(grip==='heel'?-0.3:0,0,0);
+    a.fing.visible=true; a.fing.position.set(0,0,0.05); a.fing.scale.set(0.10,0.022,0.10);
+    a.thumb.position.set(inner*0.062,-0.01,0.045); a.thumb.rotation.set(0,inner*0.5,0); a.thumb.scale.set(0.025,0.022,0.06);
+  } else {
+    a.palm.position.set(0,0,0.0475); a.palm.scale.set(0.10,0.08,0.095); a.fing.visible=false;
+    if(grip==='thumb'){ a.thumb.position.set(0,0,0.1075); a.thumb.rotation.set(0,0,0); a.thumb.scale.set(0.024,0.024,0.026); }
+    else { a.thumb.position.set(inner*0.045,0.03,0.06); a.thumb.rotation.set(0,0,0); a.thumb.scale.set(0.028,0.024,0.05); }
+  }
+}
+function ik3(Sh,T,a,b,pole){
+  const d=T.clone().sub(Sh); let r=d.length(), ok=true;
+  const rmax=a+b-1e-4, rmin=Math.abs(a-b)+1e-3; if(r>rmax){r=rmax;ok=false;} if(r<rmin){r=rmin;ok=false;}
+  const u=d.normalize(), W=Sh.clone().addScaledVector(u,r);
+  const ang=Math.acos(Math.max(-1,Math.min(1,(a*a+r*r-b*b)/(2*a*r))));
+  const p=pole.clone().addScaledVector(u,-pole.dot(u)); if(p.lengthSq()<1e-8) p.set(0,-1,0); p.normalize();
+  return { E:Sh.clone().addScaledVector(u,a*Math.cos(ang)).addScaledVector(p,a*Math.sin(ang)), W, ok };
+}
+function lerpAng(a,b,t){ let d=b-a; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; return a+d*t; }
+function collide(){
+  const R=0.22, x0=TABLE.x0-R, x1=TABLE.x1+R, z0=TABLE.z0-R, z1=TABLE.z1+R, p=S.pos;
+  if(p.x>x0&&p.x<x1&&p.z>z0&&p.z<z1){ const m=Math.min(p.x-x0,x1-p.x,p.z-z0,z1-p.z);
+    if(m===p.x-x0)p.x=x0; else if(m===x1-p.x)p.x=x1; else if(m===p.z-z0)p.z=z0; else p.z=z1; }
+}
+const raycaster=new THREE.Raycaster();
+function aim(){
+  raycaster.setFromCamera(S.locked?ZERO2:S.ndc,camera);
+  const o=raycaster.ray.origin, dv=raycaster.ray.direction, tmax=2.6+S.dS*1.3;
+  let prev=0.02;
+  for(let t=0.02;t<tmax;t+=0.004){
+    if(o.y+dv.y*t<=H(o.x+dv.x*t,o.z+dv.z*t)){
+      let lo=prev, hi=t;
+      for(let k=0;k<8;k++){ const m=(lo+hi)/2; if(o.y+dv.y*m<=H(o.x+dv.x*m,o.z+dv.z*m)) hi=m; else lo=m; }
+      return new V3(o.x+dv.x*hi,0,o.z+dv.z*hi);
+    }
+    prev=t;
+  }
+  return null;
+}
+const LEGS={
+  stand:[[0,1.06,0.01,0.56,0.13,1],[0.01,0.56,0,0.08,0.10,1],[-0.07,0.035,0.23,0.035,0.06,1],
+         [0,1.06,0.01,0.56,0.13,-1],[0.01,0.56,0,0.08,0.10,-1],[-0.07,0.035,0.23,0.035,0.06,-1]],
+  lunge:[[0,0.96,0.30,0.53,0.13,1],[0.30,0.53,0.33,0.08,0.10,1],[0.26,0.035,0.42,0.035,0.06,1],
+         [0,0.96,-0.22,0.50,0.13,-1],[-0.22,0.50,-0.40,0.09,0.10,-1],[-0.50,0.035,-0.34,0.035,0.06,-1]]
+};
+
+function step(dt){
+  // walking (MC style, relative to view yaw)
+  const mf=new V3(Math.sin(S.theta),0,Math.cos(S.theta)), mr=new V3(-Math.cos(S.theta),0,Math.sin(S.theta)), mv=new V3();
+  if(S.keys.KeyW) mv.add(mf); if(S.keys.KeyS) mv.sub(mf); if(S.keys.KeyD) mv.add(mr); if(S.keys.KeyA) mv.sub(mr);
+  if(mv.lengthSq()>0){ S.pos.addScaledVector(mv.normalize(),1.3*dt); collide(); }
+  if(!(S.press&&V.contact)) S.psi=lerpAng(S.psi,S.theta,Math.min(1,dt*6));   // body follows view; locked while pressing
+  const f=new V3(Math.sin(S.psi),0,Math.cos(S.psi)), r=new V3(-Math.cos(S.psi),0,Math.sin(S.psi));
+  const gr=GRIPS[S.grip], w=Math.sqrt(gr.A), n=S.both?2:1;
+
+  // where the hands go
+  const A=aim(), hands={};
+  if(A){
+    const put=(k,lat)=>{ const x=A.x+r.x*lat, z=A.z+r.z*lat; hands[k]={x,z,y:surfUnder(x,z,w)}; };
+    if(S.both){ put('R',0.055); put('L',-0.055); } else put(S.active,0);
+  }
+  let px=0, py=0; const hk=Object.keys(hands);
+  if(A){ px=(A.x-S.pos.x)*f.x+(A.z-S.pos.z)*f.z; py=hk.reduce((s,k)=>s+hands[k].y,0)/hk.length; }
+
+  // posture solver (auto lean)
+  let target=10, reachP=false;
+  if(A && px>0.05){ const L=solveLean(S.stance,S.grip,n,px,py,S.press,S.lean); if(L!==null){ target=L; reachP=true; } else target=45; }
+  S.lean+=(target-S.lean)*Math.min(1,dt*4);
+  const cfg={stance:S.stance,grip:S.grip,lean:S.lean,hands:n};
+  const P=A?solvePose(cfg,{x:px,y:py}):null;
+  const reach=!!(P&&P.ok&&reachP);
+  const want=S.press&&reach;
+
+  // body transforms
+  const st=STANCES[S.stance];
+  hipG.position.set(S.pos.x,st.hipY,S.pos.z); hipG.rotation.set(0,S.psi,0); torsoP.rotation.set(S.lean*Math.PI/180,0,0);
+  hipG.updateMatrixWorld(true);
+  hipJ.position.copy(hipG.position);
+  const LW=(x,y,side)=>S.pos.clone().addScaledVector(f,x).addScaledVector(UP,y).addScaledVector(r,side*0.12);
+  LEGS[S.stance].forEach((L,i)=>{ const isFoot=(i%3)===2; limb(legs[i],LW(L[0],L[1],L[5]),LW(L[2],L[3],L[5]),isFoot?0.10:L[4],isFoot?0.06:L[4]); });
+
+  // arms (3D two-bone IK)
+  let anyOk=false;
+  for(const key of ['R','L']){
+    const a=arms[key], out=key==='R'?r.clone():r.clone().negate();
+    const sh=torsoP.localToWorld(new V3(key==='R'?-0.26:0.26,0.56,0));
+    const pole=out.clone().multiplyScalar(0.7).addScaledVector(f,-0.4).addScaledVector(DOWN,0.5);
+    const h=hands[key]; let E,W;
+    if(h){
+      const C=new V3(h.x,h.y+(want?0:0.03),h.z);
+      if(!gr.align){
+        const res=ik3(sh,C.clone().addScaledVector(f,-gr.d).addScaledVector(UP,0.025),BODY.L1,BODY.L2,pole);
+        E=res.E; W=res.W; a.ok=res.ok; a.hand.position.copy(W); a.hand.lookAt(W.clone().add(f));
+      } else {
+        const res=ik3(sh,C,BODY.L1,BODY.L2+gr.d,pole); E=res.E; W=E.clone().lerp(res.W,BODY.L2/(BODY.L2+gr.d));
+        a.ok=res.ok; a.hand.position.copy(W); a.hand.lookAt(res.W);
+      }
+      poseHand(a,S.grip); setArmMat(a,MAT.near); if(a.ok) anyOk=true;
+    } else {
+      const res=ik3(sh,sh.clone().addScaledVector(DOWN,0.64).addScaledVector(f,0.06).addScaledVector(out,0.04),BODY.L1,BODY.L2,pole);
+      E=res.E; W=res.W; a.ok=false; a.hand.position.copy(W); a.hand.lookAt(W.clone().add(DOWN).addScaledVector(f,0.2));
+      poseHand(a,'palm'); setArmMat(a,MAT.far);
+    }
+    limb(a.ua,sh,E,0.085); limb(a.fa,E,W,0.07);
+    a.js[0].position.copy(sh); a.js[1].position.copy(E); a.js[2].position.copy(W);
+    a.sh=sh; a.E=E; a.W=W;
+  }
+
+  // force
+  const contact=want&&anyOk;
+  let K=null,R=null,Fcap=0,Fmin=0;
+  if(P){ K=buildConstraints(cfg,P,{x:0,y:-1}); R=sRange(K.cons); Fcap=R.feasible?n*R.smax:0; Fmin=n*R.smin; }
+  let Ft=0; if(contact) Ft=Math.min(Fcap,Math.max(Fmin,S.intent*Fcap));
+  S.F+=(Ft-S.F)*Math.min(1,dt/0.12);
+
+  // clay
+  lock.fill(0);
+  let pr=0, onClay=false, frac=1, sig=sigmaY(S.moist);
+  for(const key of hk){
+    const a=arms[key], h=hands[key];
+    if(contact&&a.ok){ const res=pressClay(h.x,h.z,w,gr.A,S.F/n,dt); if(res.onClay){ onClay=true; } if(res.pr>pr){ pr=res.pr; frac=res.frac; } }
+  }
+  relaxClay();
+
+  // markers, arrows, bottleneck highlight
+  const bj=R&&R.bott?R.bott.split(/[+-]/)[0]:'';
+  const hot=contact&&S.F>0.9*Fcap;
+  for(const key of ['R','L']){
+    const a=arms[key], h=hands[key];
+    a.marker.visible=!!h; a.arrow.visible=false;
+    if(h){ a.marker.position.set(h.x,h.y+0.002,h.z); a.marker.scale.set(w,1,w); a.marker.material.color.set(contact&&a.ok?0xD9481C:0x56636E);
+      if(S.arrows&&contact&&a.ok&&S.F>2){ const len=Math.min(0.3,S.F/n/1000*0.18);
+        const sd=(key==='R'?1:-1)*(w/2+0.03);
+        a.arrow.visible=true; a.arrow.position.set(h.x+r.x*sd,h.y+len+0.01,h.z+r.z*sd);
+        a.arrow.setLength(len,0.03,0.022); } }
+    const used=!!h;
+    a.js[0].material=(used&&hot&&bj==='shoulder')?MAT.hot:MAT.joint;
+    a.js[1].material=(used&&hot&&bj==='elbow')?MAT.hot:MAT.joint;
+    a.js[2].material=(used&&hot&&bj==='wrist')?MAT.hot:MAT.joint;
+  }
+  hipJ.material=(hot&&bj==='hip')?MAT.hot:MAT.joint;
+
+  // camera: one continuous zoom, first person at d = 0
+  const eye=torsoP.localToWorld(new V3(0,0.82,0.13));
+  if(!S.eyeS) S.eyeS=eye.clone(); S.eyeS.lerp(eye,1-Math.exp(-dt*12));   // stabilised eye: smooth position, mouse-only rotation
+  S.dS+=(S.d-S.dS)*Math.min(1,dt*8);
+  const c=Math.cos(S.phi), vd=new V3(Math.sin(S.theta)*c,Math.sin(S.phi),Math.cos(S.theta)*c);
+  const k=Math.min(1,S.dS/1.0);
+  const cp=S.eyeS.clone().addScaledVector(vd,-S.dS).addScaledVector(mr,0.28*k).addScaledVector(UP,0.08*k);
+  if(cp.y<0.12) cp.y=0.12;
+  camera.position.copy(cp); camera.lookAt(cp.clone().add(vd));
+  const fov=75-15*Math.min(1,S.dS/1.5); if(Math.abs(camera.fov-fov)>0.05){ camera.fov=fov; camera.updateProjectionMatrix(); }
+  head.material=S.dS>0.15?MAT.body:MAT.ghost;   // first person: head invisible but still casts its shadow
+  sun.position.set(S.pos.x+1.4,4.2,S.pos.z-0.8); sun.target.position.set(S.pos.x,0.8,S.pos.z+0.45); sun.target.updateMatrixWorld();
+
+  V={A,hands,px,py,P,K,R,Fcap,Fmin,reach,contact,pr,onClay,frac,sig,n};
+}
+
+// ---------------- HUD ----------------
+const NAMES={'shoulder+':'肩前屈','shoulder-':'肩后伸（往下压）','elbow+':'肘屈','elbow-':'肘伸（肱三头肌）','wrist+':'腕背伸','wrist-':'腕掌屈',
+  'hip+':'腰背伸','hip-':'腹部前屈','lift':'体重（再用力身体就离地）','fric':'脚底摩擦','heel':'平衡：向后倒','toe':'平衡：向前倒','grip':'拇指极限'};
+const f0=x=>Math.round(x).toLocaleString('en-US');
+function modeName(){ return S.dS<0.08?'第一人称':(S.dS<1.0?'越肩近景':'全身'); }
+function explain(){
+  const o=[], P=V.P;
+  if(!V.A) o.push('准星没有对准任何表面。');
+  else if(!V.reach) o.push(`<b>够不到。</b>瞄准点在髋前方 ${Math.round(V.px*100)} cm、高 ${Math.round(V.py*100)} cm，上身前倾到 65° 手也到不了。按 W 往前走。`);
+  else if(!V.contact) o.push(`手悬在表面上方 3 cm，落点框是灰色的。按住左键把手放下去。<br>现在上身前倾 ${Math.round(S.lean)}°：不用力时，身体只取"够得着又不费劲"的姿势。`);
+  else {
+    const b=V.R.bott, cm=(a,c)=>Math.abs(Math.round((a-c)*100)); let bt='';
+    if(b==='elbow-') bt=`肘弯曲 ${Math.round(P.elbowFlex)}°，手在肘前方 ${cm(P.C.x,P.E.x)} cm，肱三头肌撑不住了。按 C 换弓步，或者走近一点让手臂伸直。`;
+    else if(b==='shoulder-') bt=`手在肩前方 ${cm(P.C.x,P.S.x)} cm，靠肩往下压。走近一点，让肩膀到手的正上方。`;
+    else if(b==='wrist-') bt=`腕背伸 ${Math.round(P.wristExt)}°，腕掌屈只有约 30 N·m。按 2 换掌根，或按 3 换拳面。`;
+    else if(b==='hip-') bt='上身的重量已经全压上去了，再加力要靠腹部把上身往下拉。';
+    else if(b==='lift') bt=`合力接近体重 ${f0(V.K.Mg)} N，再用力身体就被顶起来。`;
+    else if(b==='heel') bt='手在脚的前方往下压，台面把人往后推，压力中心到了脚跟。按 C 换弓步，把后脚撑远。';
+    else if(b==='toe') bt='重心太靠前，再用力会往前扑。';
+    else if(b==='grip') bt='拇指单指约 150 N 就是上限，但接触面只有 4 cm²。';
+    o.push(`<b>上限 ${f0(V.Fcap)} N，卡在${NAMES[b]||b}。</b>${bt} 身体自动前倾到 ${Math.round(S.lean)}°，这是当前站姿下上限最大的角度。`);
+    if(V.onClay) o.push(`<code>${f0(S.F/V.n)} N ÷ ${(GRIPS[S.grip].A*V.frac*1e4).toFixed(0)} cm² = ${(V.pr/1000).toFixed(0)} kPa</code>，泥的屈服强度 <code>${(V.sig/1000).toFixed(0)} kPa</code>。`+
+      (V.pr>V.sig?'压强超过屈服强度，泥被挤开。':'压强不够，泥压不动。换小一点的接触面（2 掌根、4 拇指），或者按 T 加水。'));
+    else o.push('压在台面上，台面不变形。');
+  }
+  $('why').innerHTML=o.join('<br>');
+}
+function panel(){
+  $('mode').textContent=`${modeName()} · 镜头距离 ${S.dS.toFixed(2)} m · ${STANCES[S.stance].name} · ${GRIPS[S.grip].name} · ${S.both?'双手':(S.active==='R'?'右手':'左手')} · 用力 ${Math.round(S.intent*100)}% · 含水率 ${S.moist}%`;
+  const ok=V.reach&&V.R&&V.R.feasible;
+  $('fNow').textContent=f0(S.F); $('fCap').textContent=ok?f0(V.Fcap):'—';
+  const u=ok&&V.Fcap>0?S.F/V.Fcap:0; $('fBar').style.width=Math.min(100,u*100)+'%'; $('fBar').className='fill'+(u>0.9?' hot':'');
+  $('bott').innerHTML='瓶颈：<b>'+(ok&&V.R.bott?NAMES[V.R.bott]:'—')+'</b>';
+  const sig=sigmaY(S.moist), pmax=Math.max(sig*2.2,V.pr*1.05,1);
+  $('pFill').style.width=Math.min(100,V.pr/pmax*100)+'%'; $('pMark').style.left=(sig/pmax*100)+'%';
+  $('vP').textContent=(V.pr/1000).toFixed(0)+' / '+(sig/1000).toFixed(0)+' kPa';
+  $('kLean').textContent=Math.round(S.lean)+'°';
+  $('kElbow').textContent=V.P?Math.round(V.P.elbowFlex)+'°':'—';
+  $('kWrist').textContent=V.P?(GRIPS[S.grip].align?'0°（伸直）':Math.round(V.P.wristExt)+'°'):'—';
+  $('kWork').textContent=f0(S.W)+' J';
+  explain();
+}
+
+// ---------------- input ----------------
+function resize(){ const w=app.clientWidth, h=app.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+window.addEventListener('resize',resize);
+function look(dx,dy){ S.theta-=dx*0.0025; S.phi=Math.max(-1.45,Math.min(1.2,S.phi-dy*0.0025)); }
+function tryLock(){
+  try{ const pr=canvas.requestPointerLock(); if(pr&&pr.catch) pr.catch(()=>{ S.fallback=true; }); }catch(e){ S.fallback=true; }
+  setTimeout(()=>{ if(document.pointerLockElement!==canvas) S.fallback=true; },600);
+}
+$('start').addEventListener('click',()=>{ $('start').style.display='none'; tryLock(); });
+document.addEventListener('pointerlockchange',()=>{
+  S.locked=document.pointerLockElement===canvas; $('cross').style.display=S.locked?'block':'none';
+  if(!S.locked&&S.wasLocked){ S.press=false; $('start').style.display='flex'; }
+  S.wasLocked=S.locked;
+});
+document.addEventListener('pointerlockerror',()=>{ S.fallback=true; });
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('mousedown',e=>{ if(e.button===0) S.press=true; if(e.button===2) S.rdrag=true; });
+window.addEventListener('mouseup',e=>{ if(e.button===0) S.press=false; if(e.button===2) S.rdrag=false; });
+document.addEventListener('mousemove',e=>{
+  if(S.locked||S.rdrag) look(e.movementX||0,e.movementY||0);
+  if(!S.locked){ const rc=canvas.getBoundingClientRect(); S.ndc.set(((e.clientX-rc.left)/rc.width)*2-1, -((e.clientY-rc.top)/rc.height)*2+1); }
+});
+canvas.addEventListener('wheel',e=>{ e.preventDefault();
+  if(e.deltaY>0) S.d=S.d<0.05?0.35:Math.min(3.5,S.d*1.3); else { S.d=S.d/1.3; if(S.d<0.3) S.d=0; } },{passive:false});
+window.addEventListener('keydown',e=>{
+  S.keys[e.code]=true; if(e.repeat) return;
+  if(e.code==='Space'){ S.press=true; e.preventDefault(); }
+  else if(e.code==='KeyC') S.stance=S.stance==='stand'?'lunge':'stand';
+  else if(e.code==='KeyQ') S.both=!S.both;
+  else if(e.code==='Tab'){ S.active=S.active==='R'?'L':'R'; e.preventDefault(); }
+  else if(e.code==='Digit1') S.grip='palm'; else if(e.code==='Digit2') S.grip='heel';
+  else if(e.code==='Digit3') S.grip='fist'; else if(e.code==='Digit4') S.grip='thumb';
+  else if(e.code==='KeyR') S.intent=Math.min(1,+(S.intent+0.1).toFixed(2));
+  else if(e.code==='KeyF') S.intent=Math.max(0,+(S.intent-0.1).toFixed(2));
+  else if(e.code==='KeyT'){ S.moist=Math.min(28,S.moist+0.5); clayDirty=true; }
+  else if(e.code==='KeyG'){ S.moist=Math.max(14,S.moist-0.5); clayDirty=true; }
+  else if(e.code==='KeyH') resetClay();
+  else if(e.code==='KeyV') S.arrows=!S.arrows;
+});
+window.addEventListener('keyup',e=>{ S.keys[e.code]=false; if(e.code==='Space') S.press=false; });
+window.addEventListener('blur',()=>{ S.keys={}; S.press=false; S.rdrag=false; });
+
+resetClay(); resize();
+let last=performance.now(), tick=0;
+function frame(now){
+  const dt=Math.min(0.033,(now-last)/1000); last=now;
+  step(dt); if(clayDirty){ updateClayMesh(); clayDirty=false; }
+  renderer.render(scene,camera);
+  if((tick++%4)===0) panel();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

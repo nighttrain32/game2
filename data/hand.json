@@ -1,0 +1,186 @@
+{
+  "_note": "右手局部坐标：原点腕关节中心，+Z 指尖，+Y 手背，+X 拇指侧。左手沿 X 镜像。单位 m、度。",
+  "digits": {
+    "t": {
+      "base": [
+        0.026,
+        -0.016,
+        0.03
+      ],
+      "segLen": [
+        0.05,
+        0.038,
+        0.03
+      ],
+      "width": 0.024,
+      "thickness": 0.021,
+      "naturalSplayDeg": 0
+    },
+    "i": {
+      "base": [
+        0.034,
+        0,
+        0.1
+      ],
+      "segLen": [
+        0.052,
+        0.03,
+        0.022
+      ],
+      "width": 0.02,
+      "thickness": 0.018,
+      "naturalSplayDeg": 4
+    },
+    "m": {
+      "base": [
+        0.011,
+        0.002,
+        0.106
+      ],
+      "segLen": [
+        0.057,
+        0.034,
+        0.024
+      ],
+      "width": 0.021,
+      "thickness": 0.0185,
+      "naturalSplayDeg": 0
+    },
+    "r": {
+      "base": [
+        -0.012,
+        0,
+        0.101
+      ],
+      "segLen": [
+        0.054,
+        0.033,
+        0.023
+      ],
+      "width": 0.0195,
+      "thickness": 0.0175,
+      "naturalSplayDeg": -4
+    },
+    "l": {
+      "base": [
+        -0.033,
+        -0.004,
+        0.09
+      ],
+      "segLen": [
+        0.043,
+        0.025,
+        0.021
+      ],
+      "width": 0.0165,
+      "thickness": 0.0155,
+      "naturalSplayDeg": -9
+    }
+  },
+  "segmentTaper": [
+    1,
+    0.92,
+    0.85
+  ],
+  "thumbMetacarpalThicknessScale": 1.2,
+  "jointLimitsDeg": {
+    "_order": "四指 [侧摆, 掌指, 近节指间, 远节指间]；拇指 [腕掌外展, 腕掌屈, 掌指, 指间]",
+    "thumb": [
+      [
+        -35,
+        70
+      ],
+      [
+        -25,
+        60
+      ],
+      [
+        -15,
+        65
+      ],
+      [
+        -20,
+        85
+      ]
+    ],
+    "finger": [
+      [
+        -22,
+        22
+      ],
+      [
+        -30,
+        95
+      ],
+      [
+        0,
+        110
+      ],
+      [
+        -10,
+        85
+      ]
+    ]
+  },
+  "thumbRestQuaternion_xyzw": [
+    0.017244,
+    0.339047,
+    -0.278534,
+    0.898426
+  ],
+  "thumbRestBasis": {
+    "Z_metacarpalDir": "normalize(0.60,-0.22,0.77)",
+    "Y_hint": "(0.62,0.78,0) 对 Z 正交化",
+    "X": "Y×Z"
+  },
+  "localPoints": {
+    "palmCenter": [
+      0.004,
+      -0.026,
+      0.06
+    ],
+    "palmHeel": [
+      0,
+      -0.026,
+      0.022
+    ],
+    "hammerCenterInGrip": [
+      0.004,
+      -0.068,
+      0.06
+    ]
+  },
+  "smoothing": {
+    "jointTauSec": [
+      0.055,
+      0.06,
+      0.075,
+      0.09
+    ],
+    "digitTauScale": {
+      "t": 1,
+      "i": 0.95,
+      "m": 1,
+      "r": 1.07,
+      "l": 1.14
+    },
+    "wristPosTauSec": 0.07,
+    "wristRotTauSec": 0.08,
+    "idleBreathDeg": 0.9,
+    "idleBreathRadPerSec": 1.4
+  },
+  "solvers": {
+    "curlToContact": {
+      "coarseSteps": 24,
+      "bisectIters": 6,
+      "squishM": 0.0015
+    },
+    "thumbIK": {
+      "initStepDeg": 6,
+      "maxIters": 40,
+      "minStepDeg": 0.15,
+      "restWeight": 0,
+      "restScaleDeg": 60
+    }
+  }
+}

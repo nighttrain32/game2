@@ -1,0 +1,74 @@
+{
+  "_note": "单位 SI。来源 demo/hand_actions_lab.html 的 /*BODY-START*/ 段。全部为游戏参数（按量级估计，非实测）。",
+  "gravity": 9.81,
+  "massTotal": 100,
+  "trunkLength": 0.58,
+  "upperArm": 0.372,
+  "forearm": 0.292,
+  "masses": {
+    "headTrunk": 57.8,
+    "headTrunkComFromHip": 0.36,
+    "upperArm": 2.8,
+    "forearm": 1.6,
+    "hand": 0.6,
+    "legsTotal": 32.2
+  },
+  "comFractions": {
+    "upperArm": 0.436,
+    "forearm": 0.43,
+    "handComFromWrist": 0.07
+  },
+  "torqueLimitsNm": {
+    "_order": "[ccw, cw]：肩 [屈, 伸]，肘 [屈, 伸]，腕 [背伸, 掌屈]，髋 [躯干后伸, 躯干前屈]",
+    "shoulder": [
+      130,
+      150
+    ],
+    "elbow": [
+      110,
+      90
+    ],
+    "wrist": [
+      20,
+      30
+    ],
+    "hip": [
+      400,
+      250
+    ]
+  },
+  "wristExtensionFalloff": {
+    "startDeg": 55,
+    "widthDeg": 30,
+    "minFactor": 0.1
+  },
+  "feetFriction": 0.6,
+  "shoulderHalfWidth": 0.26,
+  "shoulderHeightAboveHip": 0.56,
+  "stances": {
+    "stand": {
+      "name": "站立",
+      "hipHeight": 1.06,
+      "supportX": {
+        "heel": -0.07,
+        "toe": 0.23
+      },
+      "legsComX": 0
+    },
+    "lunge": {
+      "name": "弓步",
+      "hipHeight": 0.96,
+      "supportX": {
+        "heel": -0.5,
+        "toe": 0.42
+      },
+      "legsComX": -0.02
+    }
+  },
+  "clayYield": {
+    "_formula": "sigmaY(w) = sigma0 * exp(-(w - w0) / ws)，w 为含水率 %",
+    "sigma0Pa": 150000,
+    "w0": 16,
+    "ws": 3.2
+  }
+}
